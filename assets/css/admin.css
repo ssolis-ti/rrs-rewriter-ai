@@ -1,0 +1,285 @@
+/* RSS AI Rewriter Admin Styles - Premium Refinement */
+
+/* Tab Navigation */
+.nav-tab-wrapper {
+    margin-bottom: 25px;
+    border-bottom: 2px solid #e2e4e7;
+    background: #fff;
+    padding-top: 10px;
+}
+
+.nav-tab {
+    margin-bottom: -2px;
+    background: #f0f0f1;
+    color: #50575e;
+    border: 1px solid #dcdcde;
+    border-bottom: none;
+    padding: 10px 20px;
+    font-weight: 600;
+    transition: all 0.2s ease-in-out;
+    border-radius: 6px 6px 0 0;
+}
+
+.nav-tab:hover {
+    background: #fff;
+    color: #2271b1;
+}
+
+.nav-tab-active {
+    background: #fff;
+    color: #1d2327;
+    border-color: #dcdcde;
+    border-bottom: 2px solid #fff;
+    box-shadow: 0 -3px 0 #2271b1;
+}
+
+/* Nav Tab Badges */
+.rss-ai-nav-badge {
+    display: inline-block;
+    background: #2271b1;
+    color: #fff;
+    font-size: 9px;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 10px;
+    margin-left: 6px;
+    vertical-align: middle;
+    line-height: 1;
+}
+
+.nav-tab-active .rss-ai-nav-badge {
+    background: #fff;
+    color: #2271b1;
+}
+
+.rss-ai-tab-highlight {
+    position: relative;
+    border-bottom: 2px solid #2271b1 !important;
+}
+
+.rss-ai-tab-highlight::after {
+    content: '';
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 8px;
+    height: 8px;
+    background: #d63638;
+    border-radius: 50%;
+    animation: rss-ai-pulse 2s infinite;
+}
+
+@keyframes rss-ai-pulse {
+    0% {
+        transform: scale(0.95);
+        box-shadow: 0 0 0 0 rgba(214, 54, 56, 0.7);
+    }
+
+    70% {
+        transform: scale(1);
+        box-shadow: 0 0 0 5px rgba(214, 54, 56, 0);
+    }
+
+    100% {
+        transform: scale(0.95);
+        box-shadow: 0 0 0 0 rgba(214, 54, 56, 0);
+    }
+}
+
+/* Grok Thread Status Card */
+.rss-ai-status-card {
+    background: #f6f7f7;
+    border: 1px solid #dcdcde;
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 15px;
+}
+
+.rss-ai-status-card.thread-active {
+    border-left: 4px solid #00a32a;
+    background: #f0fff4;
+}
+
+.rss-ai-status-card.thread-inactive {
+    border-left: 4px solid #dcdcde;
+}
+
+.rss-ai-status-card code {
+    display: inline-block;
+    padding: 3px 8px;
+    background: #fff;
+    border: 1px solid #dcdcde;
+    border-radius: 4px;
+    margin-bottom: 5px;
+    word-break: break-all;
+}
+
+/* AI Score Badges - Modern Gradients */
+.ai-score-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    font-weight: 800;
+    font-size: 13px;
+    margin-right: 10px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    border: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.ai-score-badge.score-urgent {
+    background: linear-gradient(135deg, #d63638 0%, #a00 100%);
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.ai-score-badge.score-high {
+    background: linear-gradient(135deg, #f89406 0%, #e67e22 100%);
+    color: #fff;
+}
+
+.ai-score-badge.score-medium {
+    background: linear-gradient(135deg, #28a745 0%, #1e7e34 100%);
+    color: #fff;
+}
+
+.ai-score-badge.score-low {
+    background: linear-gradient(135deg, #6c757d 0%, #495057 100%);
+    color: #fff;
+}
+
+.ai-score-badge.score-none {
+    background: #f0f0f1;
+    color: #8c8f94;
+    box-shadow: none;
+}
+
+/* Row Interactions */
+.new-row-highlight {
+    background-color: #fff9c4 !important;
+    animation: fadeInRow 0.8s ease-out;
+}
+
+.row-updated {
+    background-color: #e8f5e9 !important;
+    animation: pulseUpdate 2s;
+}
+
+@keyframes fadeInRow {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes pulseUpdate {
+    0% {
+        box-shadow: inset 0 0 0 0 rgba(40, 167, 69, 0.4);
+    }
+
+    50% {
+        box-shadow: inset 0 0 15px 0 rgba(40, 167, 69, 0.2);
+    }
+
+    100% {
+        box-shadow: inset 0 0 0 0 rgba(40, 167, 69, 0);
+    }
+}
+
+/* Premium Toasts (Gutenberg Style) */
+.rss-ai-toast {
+    position: fixed;
+    bottom: 30px;
+    right: 30px;
+    padding: 15px 25px;
+    background: #1e1e1e;
+    color: #fff;
+    border-radius: 4px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    z-index: 100000;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+    animation: slideInUp 0.4s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+}
+
+@keyframes slideInUp {
+    from {
+        transform: translateY(100px);
+        opacity: 0;
+    }
+
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+.rss-ai-toast.success {
+    border-left: 5px solid #00a32a;
+}
+
+.rss-ai-toast.error {
+    border-left: 5px solid #d63638;
+}
+
+/* Logic Badges (Table Labels) */
+.rss-ai-score-label {
+    font-weight: 600;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #495057;
+}
+
+.rss-ai-status {
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 11px;
+    text-transform: uppercase;
+    font-weight: 700;
+    display: inline-block;
+}
+
+.status-publish {
+    background: #e7f6ed;
+    color: #008a20;
+}
+
+.status-draft {
+    background: #fcf9e8;
+    color: #856404;
+}
+
+.status-error {
+    background: #fbeaea;
+    color: #d63638;
+}
+
+/* Dashboard Badge */
+.rss-ai-badge {
+    background: #2271b1;
+    padding: 2px 10px;
+    font-weight: 700;
+    font-family: monospace;
+}
+
+/* Notification Dots with better glow */
+.rss-ai-dot {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 8px;
+    height: 8px;
+    background: #d63638;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px #fff, 0 0 8px rgba(214, 54, 56, 0.6);
+}
