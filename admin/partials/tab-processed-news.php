@@ -72,9 +72,9 @@ $processed_news_style = ($tab === 'processed_news') ? 'display:block;' : 'displa
                     $score = intval($item['ai_score'] ?? 0);
                     $reason = $item['ai_reason'] ?? '';
 
-                    $priority_label = '-';
-                    $priority_emoji = '';
-                    $score_class = '';
+                    $priority_label = __('Pendiente', 'rss-ai-rewriter');
+                    $priority_emoji = '⏳';
+                    $score_class = 'score-pending';
 
                     // AUDIT PHASE 3: Use AI Category if available for better visibility
                     $ai_cat = isset($item['ai_category']) ? strtoupper($item['ai_category']) : '';
@@ -110,7 +110,7 @@ $processed_news_style = ($tab === 'processed_news') ? 'display:block;' : 'displa
                         </td>
                         <td>
                             <div class="ai-score-badge <?php echo $score_class; ?>">
-                                <?php echo ($score > 0 ? $score : '-'); ?>
+                                <?php echo ($score > 0 ? $score : '?'); ?>
                             </div>
                             <span class="rss-ai-score-label" style="display:block; margin-top:2px;">
                                 <?php echo $priority_emoji . ' ' . $priority_label; ?>
@@ -120,7 +120,7 @@ $processed_news_style = ($tab === 'processed_news') ? 'display:block;' : 'displa
                                 class="rss-ai-link"><?php echo esc_html($item['link'] ?? ''); ?></a></td>
                         <td>
                             <a href="#" class="rss-ai-process-pending button button-small button-primary"
-                                data-item-id="<?php echo esc_attr($item_id); ?>"><?php esc_html_e('Process', 'rss-ai-rewriter'); ?></a>
+                                data-item-id="<?php echo esc_attr($item_id); ?>"><?php esc_html_e('Analyze & Process', 'rss-ai-rewriter'); ?></a>
                             <a href="#" class="rss-ai-delete-pending button button-small rss-ai-delete-btn"
                                 data-item-id="<?php echo esc_attr($item_id); ?>"><?php esc_html_e('Discard', 'rss-ai-rewriter'); ?></a>
                         </td>
@@ -128,7 +128,7 @@ $processed_news_style = ($tab === 'processed_news') ? 'display:block;' : 'displa
                 <?php endforeach; ?>
             <?php else: ?>
                 <tr>
-                    <td colspan="5" class="rss-ai-empty-state">
+                    <td colspan="6" class="rss-ai-empty-state">
                         <p><?php esc_html_e('No pending items. ', 'rss-ai-rewriter'); ?><strong><?php esc_html_e('Try:', 'rss-ai-rewriter'); ?></strong><br>1.
                             <?php esc_html_e('Add RSS feeds in Settings tab', 'rss-ai-rewriter'); ?><br>2.
                             <?php esc_html_e('Click "Run Manual Import"', 'rss-ai-rewriter'); ?><br>3.
@@ -203,7 +203,7 @@ $processed_news_style = ($tab === 'processed_news') ? 'display:block;' : 'displa
         <tbody id="processed-logs-list">
             <?php if (empty($paginated_logs)): ?>
                 <tr>
-                    <td colspan="7" class="rss-ai-empty-state">
+                    <td colspan="6" class="rss-ai-empty-state">
                         <?php esc_html_e('No processed news yet. Process pending items to see results here.', 'rss-ai-rewriter'); ?>
                     </td>
                 </tr>
