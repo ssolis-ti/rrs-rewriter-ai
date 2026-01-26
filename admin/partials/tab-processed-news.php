@@ -76,27 +76,25 @@ $processed_news_style = ($tab === 'processed_news') ? 'display:block;' : 'displa
                     $priority_emoji = '';
                     $score_class = '';
 
-                    if ($score > 0) {
-                        // AUDIT PHASE 3: Use AI Category if available for better visibility
-                        $ai_cat = isset($item['ai_category']) ? strtoupper($item['ai_category']) : '';
+                    // AUDIT PHASE 3: Use AI Category if available for better visibility
+                    $ai_cat = isset($item['ai_category']) ? strtoupper($item['ai_category']) : '';
 
-                        if ($ai_cat === 'URGENT' || $score >= 9) {
-                            $priority_label = __('URGENTE', 'rss-ai-rewriter');
-                            $priority_emoji = '🚨';
-                            $score_class = 'score-urgent';
-                        } elseif ($ai_cat === 'IMPORTANT' || $score >= 7) {
-                            $priority_label = __('IMPORTANTE', 'rss-ai-rewriter');
-                            $priority_emoji = '⭐';
-                            $score_class = 'score-high';
-                        } elseif ($score >= 4) {
-                            $priority_label = __('Normal', 'rss-ai-rewriter');
-                            $priority_emoji = '📝';
-                            $score_class = 'score-medium';
-                        } else {
-                            $priority_label = __('Baja', 'rss-ai-rewriter');
-                            $priority_emoji = '📉';
-                            $score_class = 'score-low';
-                        }
+                    if ($ai_cat === 'URGENT' || $score >= 9) {
+                        $priority_label = __('URGENTE', 'rss-ai-rewriter');
+                        $priority_emoji = '🚨';
+                        $score_class = 'score-urgent';
+                    } elseif ($ai_cat === 'IMPORTANT' || $score >= 7) {
+                        $priority_label = __('IMPORTANTE', 'rss-ai-rewriter');
+                        $priority_emoji = '⭐';
+                        $score_class = 'score-high';
+                    } elseif ($score >= 4 || ($score > 0 && $ai_cat === 'NORMAL')) {
+                        $priority_label = __('Normal', 'rss-ai-rewriter');
+                        $priority_emoji = '📝';
+                        $score_class = 'score-medium';
+                    } elseif ($score > 0 || $ai_cat === 'LOW') {
+                        $priority_label = __('Baja', 'rss-ai-rewriter');
+                        $priority_emoji = '📉';
+                        $score_class = 'score-low';
                     }
                     ?>
                     <tr data-item-id="<?php echo esc_attr($item_id); ?>" class="<?php echo esc_attr($score_class); ?>">
