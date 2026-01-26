@@ -76,12 +76,28 @@ function rss_ai_rewriter_ajax_prioritize_pending()
         // Check if it's in the kept list to update meta
         $is_kept = false;
         foreach ($kept_items_meta as $meta) {
-            // Loose ID Matching: AI might strip 'item_' prefix or change quotes
-            $meta_id = strval($meta['id']);
-            $pending_id = strval($p_id);
+            // 1. ID Matching (Loose)
+            $meta_id = isset($meta['id']) ? strval($meta['id']) : '';
+            $pending_id = isset($pending_item['item_id']) ? strval($pending_item['item_id']) : '';
 
-            // Check if one contains the other (e.g. "123" inside "item_123")
-            if ($meta_id === $pending_id || strpos($pending_id, $meta_id) !== false || strpos($meta_id, $pending_id) !== false) {
+            $id_match = ($meta_id && $pending_id) &&
+                ($meta_id === $pending_id || strpos($pending_id, $meta_id) !== false || strpos($meta_id, $pending_id) !== false);
+
+            // 2. Title Matching (Fallback) - if IDs are somehow completely different
+            $meta_title = isset($meta['title']) ? strtolower(trim($meta['title'])) : ''; // AI might not return title usually, but let's check if my prompt change can help. 
+            // Wait, my prompt in AI_Rewriter DOES NOT ask for title in JSON schema.
+            // "Return JSON with 'id', 'score', 'reason', and 'category'."
+            // So meta['title'] will be empty unless AI hallucinates it.
+
+            // So we rely on IDs.
+            // Let's make ID matching even more robust.
+            // Remove 'item_', 'id_', '#' and spaces.
+            $clean_meta_id = preg_replace('/[^a-zA-Z0-9]/', '', $meta_id);
+            $clean_pending_id = preg_replace('/[^a-zA-Z0-9]/', '', $pending_id);
+
+            $robust_id_match = ($clean_meta_id === $clean_pending_id) && !empty($clean_meta_id);
+
+            if ($id_match || $robust_id_match) {
                 $pending_item['ai_score'] = isset($meta['score']) ? intval($meta['score']) : 0;
                 $pending_item['ai_reason'] = isset($meta['reason']) ? sanitize_text_field($meta['reason']) : '';
                 $pending_item['ai_category'] = isset($meta['category']) ? sanitize_text_field($meta['category']) : 'NORMAL';

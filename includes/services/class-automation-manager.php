@@ -259,6 +259,35 @@ class Automation_Manager
         // But let's sort them just for logging nicely? No need.
         // Also we don't need "Step 6: SELECT" logic below because $winners IS the selection.
 
+        // AUDIT FIX: Save AI Scores for ALL survivors (including those that will be capped)
+        // This ensures they show as "Urgent/Important" in the UI instead of "Pending" if not published today.
+        $all_pending = get_option('rss_ai_rewriter_pending_items', array());
+        $updated_pending = false;
+
+        foreach ($all_pending as &$p_item) {
+            foreach ($winners as $winner) {
+                // Robust ID Match
+                $p_id = isset($p_item['item_id']) ? strval($p_item['item_id']) : '';
+                $w_id = isset($winner['id']) ? strval($winner['id']) : '';
+
+                // Clean IDs for match
+                $clean_p = preg_replace('/[^a-zA-Z0-9]/', '', $p_id);
+                $clean_w = preg_replace('/[^a-zA-Z0-9]/', '', $w_id);
+
+                if ($clean_p === $clean_w && !empty($clean_p)) {
+                    $p_item['ai_score'] = isset($winner['score']) ? intval($winner['score']) : 0;
+                    $p_item['ai_category'] = isset($winner['category']) ? $winner['category'] : 'NORMAL';
+                    $p_item['ai_reason'] = isset($winner['reason']) ? $winner['reason'] : '';
+                    $updated_pending = true;
+                    break;
+                }
+            }
+        }
+        if ($updated_pending) {
+            update_option('rss_ai_rewriter_pending_items', $all_pending);
+            rss_ai_rewriter_debug_log('Saved AI scores for ' . count($winners) . ' survivor items.', 'auto_publisher');
+        }
+
         // =====================================================
         // STEP 7: SELECT - Enforce Max Posts Limit
         // =====================================================
@@ -362,10 +391,16 @@ class Automation_Manager
         }
 
         // =====================================================
-        // STEP 9: COMPLETE - Final summary
+        // STEP 9: COMPLETE - Final summary & FRESH START CLEANUP
         // =====================================================
+
+        // USER REQUIREMENT: "El resto se descarta... Se requieren noticias frescas diarias."
+        // Wipe the pending queue completely to ensure tomorrow's run starts empty.
+        update_option('rss_ai_rewriter_pending_items', array());
+        rss_ai_rewriter_debug_log('FRESH CLEANUP: Wiped pending queue to prevent stale news accumulation.', 'auto_publisher');
+
         rss_ai_rewriter_debug_log(sprintf(
-            '=== DAILY AUTO-PUBLISHER COMPLETED: %d published, %d discarded ===',
+            '=== DAILY AUTO-PUBLISHER COMPLETED: %d published, %d discarded (plus remainder wiped) ===',
             $published_count,
             $results['discarded']
         ), 'auto_publisher');
