@@ -240,6 +240,11 @@ class AI_Client
             )
         );
 
+        // Feature: Auto-detect JSON requirement for Gemini 1.5+ models
+        if (stripos($full_prompt, 'json') !== false && (strpos($model, '1.5') !== false || strpos($model, 'gemini-2') !== false)) {
+            $body_args['generationConfig']['responseMimeType'] = 'application/json';
+        }
+
         rss_ai_rewriter_debug_log("AI Call: Provider=Google, Model={$model}, PromptLen=" . strlen($full_prompt), 'ai_call_debug');
 
         $args = array(
@@ -355,9 +360,10 @@ class AI_Client
      * Fetch available models from providers
      * 
      * @param string $provider 'openai', 'xai', or 'google'
+     * @param string $type     'text' or 'image' (default: 'text')
      * @return array List of model IDs
      */
-    public function fetch_models($provider)
+    public function fetch_models($provider, $type = 'text')
     {
         $url = '';
         $headers = array();
@@ -406,19 +412,40 @@ class AI_Client
             // Google structure: { "models": [ { "name": "models/chat-bison-001", ... } ] }
             if (isset($data['models'])) {
                 foreach ($data['models'] as $m) {
-                    // Extract just the ID (remove 'models/' prefix if present)
                     $id = str_replace('models/', '', $m['name']);
-                    // Filter for 'gemini' models usually
-                    if (strpos($id, 'gemini') !== false) {
-                        $models[] = $id;
+
+                    if ($type === 'image') {
+                        // Filter for 'imagen' models
+                        if (strpos($id, 'imagen') !== false) {
+                            $models[] = $id;
+                        }
+                    } else {
+                        // Filter for 'gemini' text models
+                        if (strpos($id, 'gemini') !== false) {
+                            $models[] = $id;
+                        }
                     }
                 }
             }
         } else {
-            // OpenAI/xAI structure: { "data": [ { "id": "gpt-4", ... } ] }
+            // OpenAI/xAI
             if (isset($data['data'])) {
                 foreach ($data['data'] as $m) {
-                    $models[] = $m['id'];
+                    $id = $m['id'];
+                    if ($provider === 'openai' && $type === 'image') {
+                        // Filter for DALL-E or GPT-Image
+                        if (strpos($id, 'dall-e') !== false || strpos($id, 'gpt-image') !== false) {
+                            $models[] = $id;
+                        }
+                    } elseif ($provider === 'openai' && $type === 'text') {
+                        // Exclude image and audio models roughly if possible, or just include gpt/o1
+                        if (strpos($id, 'gpt') !== false || strpos($id, 'o1-') !== false || strpos($id, 'text-') !== false) {
+                            $models[] = $id;
+                        }
+                    } else {
+                        // Pass everything for others (xAI) or if unknown
+                        $models[] = $id;
+                    }
                 }
             }
         }

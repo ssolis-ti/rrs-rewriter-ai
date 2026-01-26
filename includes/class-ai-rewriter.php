@@ -289,6 +289,10 @@ class AI_Rewriter
 		}
 
 		$prompt = str_replace('{items}', $items_text, $prompt_users);
+
+		// Enforce strict JSON output constraint
+		$prompt .= "\n\nIMPORTANT: OUTPUT ONLY RAW JSON. Do not use Markdown backticks (```json). Do not include any explanations. The output must be a valid JSON array.";
+
 		$model = get_option('rss_ai_rewriter_prioritization_model', 'gpt-4o-mini');
 
 		// Disable tools for JSON analysis

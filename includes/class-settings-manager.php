@@ -95,6 +95,7 @@ class Settings_Manager
                 'rss_ai_rewriter_pexels_api_key' => 'Pexels Key',
                 'rss_ai_rewriter_image_provider' => 'Image Provider',
                 'rss_ai_rewriter_dalle_model' => 'DALL-E Model',
+                'rss_ai_rewriter_google_image_model' => 'Google Image Model',
                 'rss_ai_rewriter_post_status' => 'Post Status',
                 'rss_ai_rewriter_post_author' => 'Post Author',
                 'rss_ai_rewriter_memory_depth' => 'Memory Depth',

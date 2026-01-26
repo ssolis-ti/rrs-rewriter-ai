@@ -114,7 +114,7 @@ class AI_Image_Service
         rss_ai_rewriter_debug_log("Imagen CoT Prompt: " . $artistic_prompt, 'ai_image');
 
         // 2. Call Imagen
-        $model = 'imagen-3.0-generate-001';
+        $model = get_option('rss_ai_rewriter_google_image_model', 'imagen-3.0-generate-001');
         $b64_image = $client->call_imagen($artistic_prompt, $model);
 
         if (!$b64_image) {

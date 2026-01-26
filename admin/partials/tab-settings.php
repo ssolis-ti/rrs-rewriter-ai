@@ -109,19 +109,58 @@ $settings_style = ($tab === 'settings') ? 'display:block;' : 'display:none;';
                 </td>
             </tr>
 
-            <tr>
+            <!-- DALL-E Model Row -->
+            <tr class="rss-ai-image-model-row" data-provider="openai">
                 <th scope="row">
-                    <?php esc_html_e('DALL-E Model (if OpenAI)', 'rss-ai-rewriter'); ?>
+                    <?php esc_html_e('DALL-E Model', 'rss-ai-rewriter'); ?>
                 </th>
                 <td>
-                    <select name="rss_ai_rewriter_dalle_model">
-                        <option value="gpt-image-1" <?php selected(get_option('rss_ai_rewriter_dalle_model', 'gpt-image-1'), 'gpt-image-1'); ?>>GPT Image 1 (Recommended Coverage - Efficient)</option>
-                        <option value="gpt-image-1.5" <?php selected(get_option('rss_ai_rewriter_dalle_model', 'gpt-image-1'), 'gpt-image-1.5'); ?>>GPT Image 1.5 (High Fidelity - New)</option>
-                        <option value="dall-e-3" <?php selected(get_option('rss_ai_rewriter_dalle_model', 'gpt-image-1'), 'dall-e-3'); ?>>DALL-E 3 (Legacy)</option>
-                        <option value="dall-e-2" <?php selected(get_option('rss_ai_rewriter_dalle_model', 'gpt-image-1'), 'dall-e-2'); ?>>DALL-E 2 (Deprecated)</option>
-                    </select>
-                    <p class="description">
-                        <?php esc_html_e('Select the model. GPT Image 1 is the new efficient standard.', 'rss-ai-rewriter'); ?>
+                    <div style="display:flex; gap:10px; align-items:center;">
+                        <select name="rss_ai_rewriter_dalle_model" class="rss-ai-image-select">
+                            <?php 
+                                $current_dalle = get_option('rss_ai_rewriter_dalle_model', 'gpt-image-1');
+                                $known_dalle = array('gpt-image-1', 'gpt-image-1.5', 'dall-e-3', 'dall-e-2');
+                                if(!in_array($current_dalle, $known_dalle)) $known_dalle[] = $current_dalle;
+                                foreach($known_dalle as $m) {
+                                    echo '<option value="'.esc_attr($m).'" '.selected($current_dalle, $m, false).'>'.esc_html($m).'</option>';
+                                }
+                            ?>
+                        </select>
+                         <button type="button" class="button button-secondary rss-ai-refresh-image-models"
+                                 data-provider="openai" data-target="rss_ai_rewriter_dalle_model">
+                            🔄 Refresh
+                        </button>
+                    </div>
+                     <p class="description">
+                        <?php esc_html_e('Select the OpenAI image model.', 'rss-ai-rewriter'); ?>
+                    </p>
+                </td>
+            </tr>
+
+            <!-- Google Image Model Row -->
+            <tr class="rss-ai-image-model-row" data-provider="google" style="display:none;">
+                <th scope="row">
+                    <?php esc_html_e('Google Image Model', 'rss-ai-rewriter'); ?>
+                </th>
+                <td>
+                    <div style="display:flex; gap:10px; align-items:center;">
+                        <select name="rss_ai_rewriter_google_image_model" class="rss-ai-image-select">
+                            <?php 
+                                $current_google = get_option('rss_ai_rewriter_google_image_model', 'imagen-3.0-generate-001');
+                                $known_google = array('imagen-3.0-generate-001');
+                                if(!in_array($current_google, $known_google)) $known_google[] = $current_google;
+                                foreach($known_google as $m) {
+                                    echo '<option value="'.esc_attr($m).'" '.selected($current_google, $m, false).'>'.esc_html($m).'</option>';
+                                }
+                            ?>
+                        </select>
+                         <button type="button" class="button button-secondary rss-ai-refresh-image-models"
+                                 data-provider="google" data-target="rss_ai_rewriter_google_image_model">
+                            🔄 Refresh
+                        </button>
+                    </div>
+                     <p class="description">
+                        <?php esc_html_e('Select the Imagen model version.', 'rss-ai-rewriter'); ?>
                     </p>
                 </td>
             </tr>

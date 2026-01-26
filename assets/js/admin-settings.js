@@ -142,22 +142,58 @@ jQuery(document).ready(function ($) {
         $('#xai-thread-row').toggle(isGrok);
     });
 
-    // Image Provider Toggle (Hide DALL-E model if Google is selected)
+    // Image Provider Toggle (Switch between OpenAI/Google Rows)
     $('select[name="rss_ai_rewriter_image_provider"]').on('change', function () {
-        var val = $(this).val();
-        var $dalleRow = $('select[name="rss_ai_rewriter_dalle_model"]').closest('tr');
+        var val = $(this).val(); // 'openai' or 'google'
 
-        if (val === 'google') {
-            $dalleRow.hide();
-            // Optional: Insert a helper text if not present
-            if ($('#google-image-helper').length === 0) {
-                $(this).closest('td').append('<p id="google-image-helper" class="description" style="color: green; margin-top:5px;">✅ Google Imagen 3 will be used.</p>');
-            } else {
-                $('#google-image-helper').show();
-            }
-        } else {
-            $dalleRow.show();
-            $('#google-image-helper').hide();
-        }
+        // Hide all image model rows
+        $('.rss-ai-image-model-row').hide();
+
+        // Show the matching row
+        $('.rss-ai-image-model-row[data-provider="' + val + '"]').show();
+
+        // Remove old helper if it exists (cleanup)
+        $('#google-image-helper').remove();
     }).trigger('change');
+
+    // Refresh Image Models Handler
+    $('.rss-ai-refresh-image-models').on('click', function () {
+        var $btn = $(this);
+        var provider = $btn.data('provider');
+        var targetName = $btn.data('target');
+        var $select = $('select[name="' + targetName + '"]');
+
+        if ($btn.prop('disabled')) return;
+        $btn.prop('disabled', true).text('⏳ Fetching...');
+
+        $.post(Core.ajaxUrl, {
+            action: 'rss_ai_fetch_models',
+            provider: provider,
+            type: 'image',
+            nonce: Core.nonce
+        }, function (response) {
+            if (response.success && response.data.models) {
+                var currentVal = $select.val();
+                $select.empty();
+
+                // Re-populate
+                response.data.models.forEach(function (m) {
+                    $select.append(new Option(m, m));
+                });
+
+                // Restore value if exists, else select first
+                if (response.data.models.includes(currentVal)) {
+                    $select.val(currentVal);
+                }
+
+                Core.showSuccessToast('Models list updated!');
+            } else {
+                Core.showErrorToast('Error: ' + (response.data.message || 'Unknown error'));
+            }
+        }).fail(function () {
+            Core.showErrorToast('Network error');
+        }).always(function () {
+            $btn.prop('disabled', false).text('🔄 Refresh');
+        });
+    });
 });

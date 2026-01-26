@@ -48,7 +48,8 @@ function rss_ai_ajax_fetch_models()
 
     $client = new AI_Client($openai_key, $xai_key, $google_key);
 
-    $models = $client->fetch_models($provider);
+    $type = isset($_POST['type']) ? sanitize_text_field($_POST['type']) : 'text'; // 'text' or 'image'
+    $models = $client->fetch_models($provider, $type);
 
     if (isset($models['error'])) {
         wp_send_json_error(array('message' => $models['error']));
