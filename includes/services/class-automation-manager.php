@@ -163,7 +163,9 @@ class Automation_Manager
         $ai_rewriter = new AI_Rewriter();
 
         // Limit to 20 items to save API tokens
-        $items_to_analyze = array_slice($pending_items, 0, 20);
+        // AUDIT PHASE 2 FIX: Batch Size Reduction (20 -> 10)
+        // Helps prevent timeouts.
+        $items_to_analyze = array_slice($pending_items, 0, 10);
 
         rss_ai_rewriter_debug_log('Sending ' . count($items_to_analyze) . ' items to AI for prioritization...', 'auto_publisher');
 
@@ -191,6 +193,31 @@ class Automation_Manager
                         'category' => 'FALLBACK',
                         'reason' => 'AI Failure Fallback'
                     );
+                }
+            }
+
+            // AUDIT PHASE 2 FIX: Strict Fallback Cleanup
+            // Even if AI fails, we MUST discard the items we tried to analyze but didn't select
+            // to prevent them from staying in the queue forever ("Accumulation Bug").
+
+            // 1. Identify discard candidates (items in batch but NOT in winners)
+            foreach ($items_to_analyze as $analyzed_item) {
+                $a_id = isset($analyzed_item['item_id']) ? $analyzed_item['item_id'] : null;
+
+                // Check if this item is a winner
+                $is_winner = false;
+                foreach ($winners as $winner) {
+                    if ($winner['id'] === $a_id) {
+                        $is_winner = true;
+                        break;
+                    }
+                }
+
+                // If not a winner, DISCARD IT immediately
+                if (!$is_winner && $a_id) {
+                    rss_ai_rewriter_remove_pending($a_id);
+                    $results['discarded']++;
+                    rss_ai_rewriter_debug_log("FALLBACK CLEANUP: Discarded item {$a_id}", 'auto_publisher');
                 }
             }
 

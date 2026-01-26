@@ -110,7 +110,10 @@ class Post_Publisher
 		$post_data = array(
 			'post_title' => $rewritten_title,
 			'post_content' => $rewritten_content,
-			'post_date' => isset($item_data['date']) ? $item_data['date'] : current_time('mysql'),
+			// AUDIT PHASE 1 FIX: Force Fresh Date
+			// We ignore the original RSS date to ensure the news appears as "Just Published"
+			// regardless of when the potential source article was written.
+			'post_date' => current_time('mysql'),
 		);
 
 		$post_id = $this->post_creator->insert_post($post_data);

@@ -38,7 +38,14 @@ function rss_ai_rewriter_ajax_prioritize_pending()
         wp_send_json_error('No pending items to prioritize');
     }
 
-    $items_to_prioritize = array_slice($pending_items, 0, 20);
+    // AUDIT PHASE 2 FIX: Batch Size Reduction
+    // Reduced from 20 to 10 to prevent timeouts during deep reasoning.
+    $items_to_prioritize = array_slice($pending_items, 0, 10);
+
+    // AUDIT PHASE 2 FIX: Time Limit Increase
+    // Give AI enough time to think without PHP killing the process
+    set_time_limit(300);
+
     $ai_rewriter = new AI_Rewriter();
     $priorities = $ai_rewriter->prioritize_items($items_to_prioritize);
 

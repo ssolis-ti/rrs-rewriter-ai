@@ -77,21 +77,24 @@ $processed_news_style = ($tab === 'processed_news') ? 'display:block;' : 'displa
                     $score_class = '';
 
                     if ($score > 0) {
-                        if ($score >= 9) {
-                            $priority_label = __('Urgente', 'rss-ai-rewriter');
+                        // AUDIT PHASE 3: Use AI Category if available for better visibility
+                        $ai_cat = isset($item['ai_category']) ? strtoupper($item['ai_category']) : '';
+
+                        if ($ai_cat === 'URGENT' || $score >= 9) {
+                            $priority_label = __('URGENTE', 'rss-ai-rewriter');
                             $priority_emoji = '🚨';
                             $score_class = 'score-urgent';
-                        } elseif ($score >= 7) {
-                            $priority_label = __('Importante', 'rss-ai-rewriter');
+                        } elseif ($ai_cat === 'IMPORTANT' || $score >= 7) {
+                            $priority_label = __('IMPORTANTE', 'rss-ai-rewriter');
                             $priority_emoji = '⭐';
                             $score_class = 'score-high';
                         } elseif ($score >= 4) {
-                            $priority_label = __('Chill', 'rss-ai-rewriter');
-                            $priority_emoji = '😎';
+                            $priority_label = __('Normal', 'rss-ai-rewriter');
+                            $priority_emoji = '📝';
                             $score_class = 'score-medium';
                         } else {
-                            $priority_label = __('Sin importancia', 'rss-ai-rewriter');
-                            $priority_emoji = '🗑️';
+                            $priority_label = __('Baja', 'rss-ai-rewriter');
+                            $priority_emoji = '📉';
                             $score_class = 'score-low';
                         }
                     }

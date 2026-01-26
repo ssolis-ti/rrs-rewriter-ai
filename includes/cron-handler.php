@@ -43,6 +43,12 @@ function rss_ai_rewriter_cron_callback($force = false)
 		return;
 	}
 
+	// AUDIT PHASE 3: Check Emergency Stop
+	if (rss_ai_rewriter_is_emergency_stopped()) {
+		rss_ai_rewriter_debug_log('CRON ABORTED: Emergency Stop is ACTIVE.', 'cron_warning');
+		return;
+	}
+
 	try {
 		$rss_manager = new RSS_Manager();
 		rss_ai_rewriter_debug_log('RSS Manager instantiated', 'cron');

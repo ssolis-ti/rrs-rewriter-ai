@@ -46,9 +46,31 @@ window.RSS_AI_Admin = (function ($) {
     // --- Tab Switching Logic (Global) ---
     $(document).ready(function () {
         // Init Tabs if they exist
-        // (Existing tab logic from PHP rendering usually handles itself via CSS, 
-        // but if we add JS tab switching later, it goes here)
         console.log('RSS AI Rewriter: Core initialized');
+        
+        // AUDIT PHASE 3: Emergency Stop Handler
+        $('#rss-ai-emergency-toggle').on('click', function(e) {
+            e.preventDefault();
+            var $btn = $(this);
+            var isStopped = $btn.text().includes('RESUME');
+            var action = isStopped ? 'Resuming' : 'Stopping';
+            
+            if (!confirm('CONFIRM: ' + action + ' all automated systems?')) return;
+            
+            $btn.prop('disabled', true).text('Processing...');
+            
+            $.post(rssAiRewriterAjax.ajax_url, {
+                action: 'rss_ai_rewriter_toggle_emergency_stop',
+                nonce: rssAiRewriterAjax.nonce
+            }, function(response) {
+                if (response.success) {
+                    window.location.reload();
+                } else {
+                    showErrorToast(response.data);
+                    $btn.prop('disabled', false).text(isStopped ? 'RESUME SYSTEM' : 'EMERGENCY STOP');
+                }
+            });
+        });
     });
 
     // Expose public API

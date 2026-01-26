@@ -60,6 +60,16 @@ function rss_ai_rewriter_debug_log($message, $context = 'general')
 }
 
 /**
+ * Checks if the Emergency Stop is active.
+ *
+ * @return bool True if stopped, false otherwise.
+ */
+function rss_ai_rewriter_is_emergency_stopped()
+{
+    return (bool) get_option('rss_ai_rewriter_emergency_stop', 0);
+}
+
+/**
  * Adds an item to the pending queue.
  *
  * @param array $item Item data with 'title', 'content', 'guid', 'link', 'feed_source', etc.

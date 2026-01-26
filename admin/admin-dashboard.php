@@ -57,7 +57,21 @@ function rss_ai_rewriter_admin_page()
 	settings_errors('rss_ai_rewriter');
 
 	echo '<div class="wrap">';
-	echo '<h1>' . esc_html(__('RSS AI Rewriter', 'rss-ai-rewriter')) . '</h1>';
+	echo '<h1>' . esc_html(__('RSS AI Rewriter', 'rss-ai-rewriter'));
+
+	// AUDIT PHASE 3: Emergency Stop Button
+	$is_stopped = rss_ai_rewriter_is_emergency_stopped();
+	$btn_text = $is_stopped ? 'RESUME SYSTEM' : 'EMERGENCY STOP';
+	$btn_class = $is_stopped ? 'button button-large button-primary' : 'button button-large button-link-delete';
+	$btn_style = $is_stopped ? 'background-color: #00a32a; border-color: #00a32a;' : 'background-color: #d63638; border-color: #d63638; color: white;';
+
+	echo ' <button type="button" id="rss-ai-emergency-toggle" class="' . $btn_class . '" style="margin-left: 20px; ' . $btn_style . '">' . $btn_text . '</button>';
+
+	if ($is_stopped) {
+		echo ' <span style="color: #d63638; font-weight: bold; margin-left: 10px;">⛔ SYSTEM HALTED</span>';
+	}
+
+	echo '</h1>';
 
 
 
