@@ -259,16 +259,20 @@ class Automation_Manager
         // Also we don't need "Step 6: SELECT" logic below because $winners IS the selection.
 
         // =====================================================
-        // STEP 7: SELECT - Already selected in previous step
+        // STEP 7: SELECT - Enforce Max Posts Limit
         // =====================================================
-        // $winners is already prepared.
-        // Just slice to max_posts just in case URGENT count > max_posts? 
-        // User instruction: "Prioritize URGENT (ALL)". So we should probably keep all urgent even if > max_posts.
-        // But technical limit might apply. Let's respect max_posts but prioritize filtering over capping.
-        // Actually, let's cap it just to be safe, but typically Urgent won't overflow 5-10 per day.
+        // 1. Sort by Score DESC (to ensure we pick the best ones if we must cut)
+        usort($winners, function ($a, $b) {
+            $score_a = isset($a['score']) ? intval($a['score']) : 0;
+            $score_b = isset($b['score']) ? intval($b['score']) : 0;
+            return $score_b - $score_a; // DESC
+        });
 
-        // $winners = array_slice($winners, 0, $max_posts); // Optional: Unlock this if user wants hard cap.
-        // For now, "Urgent (all)" implies we publish all urgents.
+        // 2. Cap at max_posts
+        if (count($winners) > $max_posts) {
+            rss_ai_rewriter_debug_log(sprintf('Capping selected items from %d to %d (Max Daily Posts).', count($winners), $max_posts), 'auto_publisher');
+            $winners = array_slice($winners, 0, $max_posts);
+        }
 
         if (empty($winners)) {
             rss_ai_rewriter_debug_log('No items met minimum score threshold. Nothing to publish.', 'auto_publisher');
