@@ -3,7 +3,7 @@
  * RSS Manager Class (Facade)
  *
  * Orchestrates RSS fetching and item filtering (New/Old detection).
- * Delegates HTTP/Parsing to Service_Feed_Fetcher.
+ * Delegates HTTP/Parsing to Service_Feed_Fetcher (which fetches max 100 items per feed).
  *
  * @package RSS_AI_Rewriter
  */

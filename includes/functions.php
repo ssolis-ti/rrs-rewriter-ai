@@ -74,6 +74,7 @@ function rss_ai_rewriter_is_emergency_stopped()
  *
  * @param array $item Item data with 'title', 'content', 'guid', 'link', 'feed_source', etc.
  * @return array|bool The added item with its unique ID on success, false on failure.
+ * @note Enforces a strict limit of 500 items (FIFO) to prevent DB bloat.
  */
 function rss_ai_rewriter_add_pending($item)
 {
