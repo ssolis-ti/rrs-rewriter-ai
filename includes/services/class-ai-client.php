@@ -10,6 +10,10 @@
  *   - Supports web_search and x_search tools
  *   - Uses grok-4-1-fast-reasoning model
  *
+ * MAPPING:
+ * - Used by: includes/class-ai-rewriter.php (Text Generation)
+ * - Used by: includes/services/class-ai-image-service.php (Chain-of-Thought for Images)
+ *
  * FEATURES:
  * - Rate limiting protection with transient caching
  * - Automatic retry on 422 errors (tool context issues)
@@ -39,6 +43,11 @@ if (!defined('ABSPATH')) {
 class AI_Client
 {
     /**
+     * @var string Google API Key
+     */
+    private $google_key;
+
+    /**
      * @var string OpenAI API Key
      */
     private $openai_key;
@@ -53,11 +62,13 @@ class AI_Client
      * 
      * @param string $openai_key
      * @param string $xai_key
+     * @param string $google_key
      */
-    public function __construct($openai_key, $xai_key)
+    public function __construct($openai_key, $xai_key, $google_key = '')
     {
         $this->openai_key = $openai_key;
         $this->xai_key = $xai_key;
+        $this->google_key = $google_key;
     }
 
     /**
@@ -73,42 +84,42 @@ class AI_Client
     public function call_chat($prompt, $model, $max_tokens, $system_msg = '', $use_tools = true)
     {
         // 1. Rate Limiting Check
-        $transient_key = 'rss_ai_openai_rate_' . md5($prompt);
+        $transient_key = 'rss_ai_rate_' . md5($prompt . $model);
         if (get_transient($transient_key)) {
             rss_ai_rewriter_debug_log('AI Provider rate limited (Cached)', 'ai_rate_limit');
             return false;
         }
 
-        // 2. Provider Routing - ENFORCED: xAI (Grok) Only for Text
-        // User Request: "Solo deja grok (para text)" - OpenAI removed for text tasks.
-        $provider = 'xai';
-        $url = 'https://api.x.ai/v1/chat/completions';
-        $api_key = $this->xai_key;
-        $is_xai = true; // For Grok logic below
-
-        // Ensure we are using a Grok model
-        if (strpos($model, 'grok') === false) {
-            rss_ai_rewriter_debug_log("Warning: Non-Grok model '{$model}' requested. Forcing 'grok-4-1-fast-reasoning'", 'ai_warning');
-            $model = 'grok-4-1-fast-reasoning';
+        // 2. Provider Routing
+        if (strpos($model, 'gemini') !== false) {
+            return $this->call_gemini($prompt, $model, $max_tokens, $system_msg);
         }
 
+        // For OpenAI / xAI (Grok)
+        $is_xai = (strpos($model, 'grok') !== false);
+        $provider = $is_xai ? 'xai' : 'openai';
+
+        $url = $is_xai ? 'https://api.x.ai/v1/chat/completions' : 'https://api.openai.com/v1/chat/completions';
+        $api_key = $is_xai ? $this->xai_key : $this->openai_key;
+
+        // Force Grok models to xAI endpoint if mistakenly routed? 
+        // Logic above handles it. But let's log the decision.
+
         // Debug: Log API call details
-        rss_ai_rewriter_debug_log("AI Call: Provider={$provider}, Model={$model}, PromptLen=" . strlen($prompt) . ", MaxTokens={$max_tokens}, UseTools=" . ($use_tools ? 'yes' : 'no'), 'ai_call_debug');
+        rss_ai_rewriter_debug_log("AI Call: Provider={$provider}, Model={$model}, PromptLen=" . strlen($prompt) . ", MaxTokens={$max_tokens}", 'ai_call_debug');
 
         if (empty($api_key)) {
             rss_ai_rewriter_debug_log("API key missing for provider: {$provider}", 'ai_error');
             return false;
         }
 
-        // 3. Message Construction (Stateless - no threading/memory)
+        // 3. Message Construction
         $messages = array();
 
-        // Handle System Message if provided (e.g. strict rules)
+        // System message logic
         if (!empty($system_msg)) {
-            // Prepend system message to prompt for consistency across providers
-            $prompt = $system_msg . "\n\n" . $prompt;
+            $messages[] = array('role' => 'system', 'content' => $system_msg);
         }
-
         $messages[] = array('role' => 'user', 'content' => $prompt);
 
         // 4. API Request Args
@@ -119,7 +130,7 @@ class AI_Client
             'temperature' => 0.7,
         );
 
-        // xAI Specific: Tools (only if enabled)
+        // xAI Specific: Tools
         if ($is_xai === true && $use_tools === true) {
             $grok_web = get_option('rss_ai_rewriter_grok_web_search', 0);
             $grok_x = get_option('rss_ai_rewriter_grok_x_search', 0);
@@ -140,7 +151,7 @@ class AI_Client
                 'Content-Type' => 'application/json',
                 'Authorization' => 'Bearer ' . $api_key,
             ),
-            'timeout' => 120, // 2 minutes timeout for detailed reasoning
+            'timeout' => 120,
             'blocking' => true,
         );
 
@@ -163,29 +174,257 @@ class AI_Client
             $error_detail = isset($data['error']['message']) ? $data['error']['message'] : 'Unknown error';
             rss_ai_rewriter_debug_log("AI API Error ({$code}): {$error_detail}", 'ai_error');
 
-            // Handle Rate Limits (429)
             if ($code == 429) {
-                set_transient($transient_key, 1, 60); // Cache failure for 1 minute
+                set_transient($transient_key, 1, 60);
             }
-
-            // Handle Unprocessable Entity (422) - Often caused by Tools with large context or wrong model
-            if ($code == 422 && $use_tools) {
+            if ($code == 422 && $use_tools && $is_xai) {
                 rss_ai_rewriter_debug_log("[GROK_FALLBACK] 422 Error with Tools. Retrying WITHOUT tools...", 'ai_warning');
-                return $this->call_chat($prompt, $model, $max_tokens, $system_msg, false); // Retry with tools disabled
+                return $this->call_chat($prompt, $model, $max_tokens, $system_msg, false);
             }
-
             return false;
         }
 
         // 7. Response Parsing
         if (isset($data['choices'][0]['message']['content'])) {
             $content = trim($data['choices'][0]['message']['content']);
-            // Log success stats
             rss_ai_rewriter_debug_log("AI Success: " . str_word_count($content) . " words generated.", 'ai_success');
             return $content;
         }
 
         rss_ai_rewriter_debug_log("AI Response unexpected format: " . substr($body, 0, 100), 'ai_error');
         return false;
+    }
+
+    /**
+     * Call Google Gemini API (Text Generation)
+     * 
+     * Adapter for Google's Generative Language API (v1beta).
+     * Handles payload transformation for 'generateContent'.
+     * 
+     * @since 1.4.8
+     * @see https://ai.google.dev/api/rest/v1beta/models/generateContent
+     *
+     * @param string $prompt
+     * @param string $model
+     * @param int    $max_tokens
+     * @param string $system_msg
+     * @return string|false
+     */
+    private function call_gemini($prompt, $model, $max_tokens, $system_msg = '')
+    {
+        $api_key = $this->google_key;
+        if (empty($api_key)) {
+            rss_ai_rewriter_debug_log("API key missing for provider: Google", 'ai_error');
+            return false;
+        }
+
+        // Merge system message into prompt if simple (Gemini 1.0) or use systemInstruction (Gemini 1.5)
+        // For simplicity and compatibility, we will prepend system message to user prompt for now, 
+        // as systemInstruction requires specific API version nuances.
+        $full_prompt = (!empty($system_msg) ? $system_msg . "\n\n" : "") . $prompt;
+
+        // URL Structure: https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent?key={KEY}
+        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$api_key}";
+
+        $body_args = array(
+            'contents' => array(
+                array(
+                    'parts' => array(
+                        array('text' => $full_prompt)
+                    )
+                )
+            ),
+            'generationConfig' => array(
+                'temperature' => 0.7,
+                'maxOutputTokens' => (int) $max_tokens,
+            )
+        );
+
+        rss_ai_rewriter_debug_log("AI Call: Provider=Google, Model={$model}, PromptLen=" . strlen($full_prompt), 'ai_call_debug');
+
+        $args = array(
+            'body' => json_encode($body_args),
+            'headers' => array('Content-Type' => 'application/json'),
+            'timeout' => 60,
+            'blocking' => true,
+        );
+
+        $response = wp_remote_post($url, $args);
+
+        if (is_wp_error($response)) {
+            rss_ai_rewriter_debug_log("Gemini Request Error: " . $response->get_error_message(), 'ai_error');
+            return false;
+        }
+
+        $code = wp_remote_retrieve_response_code($response);
+        $body = wp_remote_retrieve_body($response);
+        $data = json_decode($body, true);
+
+        if ($code != 200) {
+            $error_detail = isset($data['error']['message']) ? $data['error']['message'] : 'Unknown error';
+            rss_ai_rewriter_debug_log("Gemini API Error ({$code}): {$error_detail}", 'ai_error');
+            return false;
+        }
+
+        // Parse Gemini Response
+        // Structure: candidates[0].content.parts[0].text
+        if (isset($data['candidates'][0]['content']['parts'][0]['text'])) {
+            $content = trim($data['candidates'][0]['content']['parts'][0]['text']);
+            rss_ai_rewriter_debug_log("Gemini Success: " . str_word_count($content) . " words generated.", 'ai_success');
+            return $content;
+        }
+
+        rss_ai_rewriter_debug_log("Gemini Response unexpected format: " . substr($body, 0, 100), 'ai_error');
+        return false;
+    }
+    /**
+     * Call Google Imagen API (Generate Images)
+     * 
+     * Uses the Vertex AI / AI Studio endpoint for Imagen.
+     * Endpoint: https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-001:predict?key=KEY
+     * 
+     * @since 1.4.8
+     * 
+     * @param string $prompt   Image generation prompt.
+     * @param string $model    Model ID (e.g. imagen-3.0-generate-001).
+     * @return string|false    Base64 image data or false.
+     */
+    public function call_imagen($prompt, $model = 'imagen-3.0-generate-001')
+    {
+        $api_key = $this->google_key;
+        if (empty($api_key)) {
+            rss_ai_rewriter_debug_log("API key missing for provider: Google Ident", 'ai_error');
+            return false;
+        }
+
+        // Endpoint for AI Studio (Generative Language API)
+        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:predict?key={$api_key}";
+
+        // Payload for Imagen 3 in AI Studio/Vertex
+        $body_args = array(
+            'instances' => array(
+                array('prompt' => $prompt)
+            ),
+            'parameters' => array(
+                'sampleCount' => 1,
+                // 'aspectRatio' => '1:1', // Default
+            )
+        );
+
+        rss_ai_rewriter_debug_log("Imagen Call: Model={$model}, Prompt=" . substr($prompt, 0, 100) . "...", 'ai_image_debug');
+
+        $args = array(
+            'body' => json_encode($body_args),
+            'headers' => array('Content-Type' => 'application/json'),
+            'timeout' => 90, // Images take time
+            'blocking' => true,
+        );
+
+        $response = wp_remote_post($url, $args);
+
+        if (is_wp_error($response)) {
+            rss_ai_rewriter_debug_log("Imagen Request Error: " . $response->get_error_message(), 'ai_image_error');
+            return false;
+        }
+
+        $code = wp_remote_retrieve_response_code($response);
+        $body = wp_remote_retrieve_body($response);
+        $data = json_decode($body, true);
+
+        // Debug response if error
+        if ($code != 200) {
+            $err_msg = isset($data['error']['message']) ? $data['error']['message'] : 'Unknown error';
+            rss_ai_rewriter_debug_log("Imagen API Error ({$code}): {$err_msg}", 'ai_image_error');
+            return false;
+        }
+
+        // Parse Response for Base64 (AI Studio format)
+        // Response format usually: { "predictions": [ { "bytesBase64Encoded": "..." } ] }
+        if (isset($data['predictions'][0]['bytesBase64Encoded'])) {
+            $b64 = $data['predictions'][0]['bytesBase64Encoded'];
+            rss_ai_rewriter_debug_log("Imagen Success: Received Base64 image.", 'ai_image_success');
+            return $b64;
+        }
+
+        // Check for usageMetadata or other failures
+        rss_ai_rewriter_debug_log("Imagen unexpected format: " . substr($body, 0, 300), 'ai_image_error');
+        return false;
+    }
+
+    /**
+     * Fetch available models from providers
+     * 
+     * @param string $provider 'openai', 'xai', or 'google'
+     * @return array List of model IDs
+     */
+    public function fetch_models($provider)
+    {
+        $url = '';
+        $headers = array();
+        $is_google = false;
+
+        switch ($provider) {
+            case 'openai':
+                if (empty($this->openai_key))
+                    return array('error' => 'Missing OpenAI Key');
+                $url = 'https://api.openai.com/v1/models';
+                $headers['Authorization'] = 'Bearer ' . $this->openai_key;
+                break;
+            case 'xai':
+                if (empty($this->xai_key))
+                    return array('error' => 'Missing xAI Key');
+                $url = 'https://api.x.ai/v1/models';
+                $headers['Authorization'] = 'Bearer ' . $this->xai_key;
+                break;
+            case 'google':
+                if (empty($this->google_key))
+                    return array('error' => 'Missing Google Key');
+                $url = "https://generativelanguage.googleapis.com/v1beta/models?key=" . $this->google_key;
+                $is_google = true;
+                break;
+            default:
+                return array('error' => 'Invalid provider');
+        }
+
+        $args = array(
+            'headers' => $headers,
+            'timeout' => 15
+        );
+
+        $response = wp_remote_get($url, $args);
+
+        if (is_wp_error($response)) {
+            return array('error' => $response->get_error_message());
+        }
+
+        $body = wp_remote_retrieve_body($response);
+        $data = json_decode($body, true);
+
+        $models = array();
+
+        if ($is_google) {
+            // Google structure: { "models": [ { "name": "models/chat-bison-001", ... } ] }
+            if (isset($data['models'])) {
+                foreach ($data['models'] as $m) {
+                    // Extract just the ID (remove 'models/' prefix if present)
+                    $id = str_replace('models/', '', $m['name']);
+                    // Filter for 'gemini' models usually
+                    if (strpos($id, 'gemini') !== false) {
+                        $models[] = $id;
+                    }
+                }
+            }
+        } else {
+            // OpenAI/xAI structure: { "data": [ { "id": "gpt-4", ... } ] }
+            if (isset($data['data'])) {
+                foreach ($data['data'] as $m) {
+                    $models[] = $m['id'];
+                }
+            }
+        }
+
+        // Sort alphabetically
+        sort($models);
+        return $models;
     }
 }

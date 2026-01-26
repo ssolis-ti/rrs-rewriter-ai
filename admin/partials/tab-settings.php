@@ -68,19 +68,50 @@ $settings_style = ($tab === 'settings') ? 'display:block;' : 'display:none;';
             </tr>
             <tr>
                 <th scope="row">
+                    <?php esc_html_e('Google Gemini API Key', 'rss-ai-rewriter'); ?>
+                </th>
+                <td>
+                    <input type="password" name="rss_ai_rewriter_google_api_key"
+                        value="<?php echo esc_attr(get_option('rss_ai_rewriter_google_api_key', '')); ?>"
+                        class="regular-text" />
+                    <p class="description">
+                        <?php esc_html_e('Required for Gemini models. Get from https://aistudio.google.com/', 'rss-ai-rewriter'); ?>
+                    </p>
+                </td>
+            </tr>
+            <tr>
+                <th scope="row">
                     <?php esc_html_e('Pexels API Key', 'rss-ai-rewriter'); ?>
                 </th>
                 <td>
                     <input type="password" name="rss_ai_rewriter_pexels_api_key"
                         value="<?php echo esc_attr($pexels_key); ?>" class="regular-text" />
                     <p class="description">
-                        <?php esc_html_e('Optional, fallback for stock images. Get from https://www.pexels.com/api/', 'rss-ai-rewriter'); ?>
+                        <?php esc_html_e('Required for Pexels fallback. Get from https://www.pexels.com/api/', 'rss-ai-rewriter'); ?>
                     </p>
                 </td>
             </tr>
+
             <tr>
                 <th scope="row">
-                    <?php esc_html_e('DALL-E Model', 'rss-ai-rewriter'); ?>
+                    <?php esc_html_e('Image Provider', 'rss-ai-rewriter'); ?>
+                </th>
+                <td>
+                    <?php $img_provider = get_option('rss_ai_rewriter_image_provider', 'openai'); ?>
+                    <select name="rss_ai_rewriter_image_provider">
+                        <option value="openai" <?php selected($img_provider, 'openai'); ?>>OpenAI (DALL-E / GPT-Image)
+                        </option>
+                        <option value="google" <?php selected($img_provider, 'google'); ?>>Google (Imagen 3)</option>
+                    </select>
+                    <p class="description">
+                        <?php esc_html_e('Select which AI engine to use for featured image generation.', 'rss-ai-rewriter'); ?>
+                    </p>
+                </td>
+            </tr>
+
+            <tr>
+                <th scope="row">
+                    <?php esc_html_e('DALL-E Model (if OpenAI)', 'rss-ai-rewriter'); ?>
                 </th>
                 <td>
                     <select name="rss_ai_rewriter_dalle_model">
@@ -259,6 +290,24 @@ $settings_style = ($tab === 'settings') ? 'display:block;' : 'display:none;';
                     </p>
                 </td>
             </tr>
+            <tr>
+                <th scope="row">
+                    <?php esc_html_e('RSS Auto-Import', 'rss-ai-rewriter'); ?>
+                </th>
+                <td>
+                    <fieldset>
+                        <label for="rss_ai_rewriter_enabled">
+                            <input name="rss_ai_rewriter_enabled" type="checkbox" id="rss_ai_rewriter_enabled" value="1"
+                                <?php checked(get_option('rss_ai_rewriter_enabled', 0), 1); ?>>
+                            <?php esc_html_e('Enable Hourly RSS Fetching (Cron)', 'rss-ai-rewriter'); ?>
+                        </label>
+                    </fieldset>
+                    <p class="description">
+                        <?php esc_html_e('Master switch. If disabled, no RSS feeds will be fetched automatically.', 'rss-ai-rewriter'); ?>
+                    </p>
+                </td>
+            </tr>
+
             <tr>
                 <th scope="row">
                     <?php esc_html_e('Cron Interval', 'rss-ai-rewriter'); ?>

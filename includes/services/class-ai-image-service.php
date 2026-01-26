@@ -4,8 +4,13 @@
  *
  * Responsibility: Handles Image Generation (GPT Image), Sourcing (Pexels), and WP Media integration.
  * NOTE: DALL-E is DEPRECATED. Using gpt-image-1 with standard OpenAI API Key.
+ * 
+ * MAPPING:
+ * - Uses: AI_Client (for Google Imagen CoT and Generation)
+ * - Used by: includes/class-post-publisher.php (during publishing flow)
  *
  * @package RSS_AI_Rewriter
+ * @since 1.0.0 (Updated 1.4.8 for Imagen)
  */
 
 if (!defined('ABSPATH')) {
@@ -34,17 +39,123 @@ class AI_Image_Service
     {
         $attachment_id = 0;
 
-        // 1. Try GPT Image (Priority)
-        if (!empty($this->openai_key)) {
-            $attachment_id = $this->generate_gpt_image($title, $custom_prompt);
+        // 1. Determine Provider (Default to OpenAI for backward compat)
+        $provider = get_option('rss_ai_rewriter_image_provider', 'openai');
+
+        // 2. Google Imagen Strategy
+        if ($provider === 'google') {
+            $attachment_id = $this->generate_google_image($title, $custom_prompt);
+            if ($attachment_id)
+                return $attachment_id;
         }
 
-        // 2. Fallback to Pexels
+        // 3. GPT Image Strategy (Default or Fallback logic if Google fails? Let's check keys)
+        if ($provider === 'openai' && !empty($this->openai_key)) {
+            $attachment_id = $this->generate_gpt_image($title, $custom_prompt);
+            if ($attachment_id)
+                return $attachment_id;
+        }
+
+        // 4. Fallback to Pexels (Last Resort)
         if (!$attachment_id && !empty($this->pexels_key)) {
-            rss_ai_rewriter_debug_log('GPT Image failed or disabled, trying Pexels...', 'ai_image');
+            rss_ai_rewriter_debug_log('AI Image failed or disabled, trying Pexels...', 'ai_image');
             $attachment_id = $this->fetch_pexels_image($title);
         }
 
+        return $attachment_id;
+    }
+
+    /**
+     * Google Imagen Generation (Imagen 3)
+     * 
+     * Implements "Chain-of-Thought" (CoT) Flow:
+     * 1. Calls Gemini Text (via AI_Client) to generate an artistic description.
+     * 2. Calls Imagen 3 (via AI_Client) with that description.
+     * 3. Decodes Base64 and saves using safe WP methods.
+     * 
+     * @since 1.4.8
+     * @param string $title
+     * @param string|null $custom_prompt
+     * @return int Attachment ID
+     */
+    public function generate_google_image($title, $custom_prompt = null)
+    {
+        // Get client from global rewriter instance or passed dependency? 
+        // AI_Image_Service currently doesn't hold AI_Client instance.
+        // We need to instantiate it or pass keys. 
+        // Re-using keys passed in constructor.
+
+        // We need Google Key here. Wait, constructor only has openai and pexels.
+        // FIX: We need to update constructor to accept google key OR access global options.
+        // Let's use get_option for the key to avoid breaking constructor signature everywhere immediately, 
+        // OR better: Access global Settings since this is a service.
+        $google_key = get_option('rss_ai_rewriter_google_api_key', '');
+
+        if (empty($google_key)) {
+            rss_ai_rewriter_debug_log("Google Image Skipped: No API Key.", 'ai_image_warning');
+            return 0;
+        }
+
+        // Instantiate AI Client locally for this task
+        // We use empty keys for others since we only need Google here
+        // Note: AI_Client file must be loaded.
+        $client = new AI_Client('', '', $google_key);
+
+        // 1. Chain-of-Thought (CoT): Get an artistic prompt from Gemini Text Model
+        // "Describe an award-winning illustration for: {title}"
+        $cot_prompt = "Actúa como un director de arte experto. Escribe una descripción visual detallada (prompt en inglés) para generar una imagen de alta calidad, estilo ilustración editorial moderna, para una noticia titulada: '{$title}'. Solo devuelve el prompt, sin introducciones.";
+
+        $artistic_prompt = $client->call_chat($cot_prompt, 'gemini-1.5-flash', 200, "Eres un asistente experto en ingeniería de prompts para IA generativa de imágenes.");
+
+        if (!$artistic_prompt) {
+            $artistic_prompt = "Editorial illustration regarding: " . $title . ", modern flat style, high quality."; // Fallback
+        }
+
+        rss_ai_rewriter_debug_log("Imagen CoT Prompt: " . $artistic_prompt, 'ai_image');
+
+        // 2. Call Imagen
+        $model = 'imagen-3.0-generate-001';
+        $b64_image = $client->call_imagen($artistic_prompt, $model);
+
+        if (!$b64_image) {
+            return 0;
+        }
+
+        // 3. Save Base64
+        $binary = base64_decode($b64_image);
+        if (!$binary) {
+            rss_ai_rewriter_debug_log("Imagen B64 decode failed.", 'ai_image_error');
+            return 0;
+        }
+
+        // Use same saving logic as GPT
+        $filename = 'imagen-' . time() . '-' . sanitize_title(substr($title, 0, 20)) . '.png';
+        $upload = wp_upload_bits($filename, null, $binary);
+
+        if ($upload['error']) {
+            rss_ai_rewriter_debug_log('WP Upload Bits Failed (Imagen): ' . $upload['error'], 'ai_image_error');
+            return 0;
+        }
+
+        // Register
+        $wp_filetype = wp_check_filetype($filename, null);
+        $attachment_id = wp_insert_attachment(
+            array(
+                'post_mime_type' => $wp_filetype['type'] ?: 'image/png',
+                'post_title' => sanitize_file_name($filename),
+                'post_content' => '',
+                'post_status' => 'inherit'
+            ),
+            $upload['file']
+        );
+
+        require_once(ABSPATH . 'wp-admin/includes/image.php');
+        $attach_data = wp_generate_attachment_metadata($attachment_id, $upload['file']);
+        wp_update_attachment_metadata($attachment_id, $attach_data);
+
+        update_post_meta($attachment_id, '_wp_attachment_image_alt', $title);
+
+        rss_ai_rewriter_debug_log("Google Imagen saved successfully (ID: {$attachment_id})", 'ai_image_success');
         return $attachment_id;
     }
 
@@ -149,20 +260,29 @@ class AI_Image_Service
         $body = json_decode($body_raw, true);
 
         // gpt-image-1 returns b64_json, NOT url
-        if (empty($body['data'][0]['b64_json'])) {
-            rss_ai_rewriter_debug_log('GPT Image Missing b64_json in response: ' . substr($body_raw, 0, 300), 'ai_image_error');
-            return 0;
-        }
+        // Wait, DALL-E 2 / 3 usually returns URL by default unless response_format is b64_json
+        // Let's check docs. gpt-image-1 might be different or we need to request b64.
+        // If we didn't specify response_format, it returns 'url'.
 
-        $image_base64 = $body['data'][0]['b64_json'];
-        $image_binary = base64_decode($image_base64);
+        $image_binary = null;
+
+        if (isset($body['data'][0]['b64_json'])) {
+            $image_binary = base64_decode($body['data'][0]['b64_json']);
+        } elseif (isset($body['data'][0]['url'])) {
+            // Download from URL
+            $tmp = download_url($body['data'][0]['url']);
+            if (!is_wp_error($tmp)) {
+                $image_binary = file_get_contents($tmp);
+                @unlink($tmp);
+            }
+        }
 
         if (empty($image_binary)) {
-            rss_ai_rewriter_debug_log('GPT Image: base64 decode failed', 'ai_image_error');
+            rss_ai_rewriter_debug_log('GPT Image: failed to get binary data', 'ai_image_error');
             return 0;
         }
 
-        rss_ai_rewriter_debug_log("GPT Image b64 received. Size: " . strlen($image_binary) . " bytes", 'ai_image_debug');
+        rss_ai_rewriter_debug_log("GPT Image data received. Size: " . strlen($image_binary) . " bytes", 'ai_image_debug');
 
         // SAVE VIA WP_UPLOAD_BITS (WordPress Best Practice)
         $filename = 'crypto-ai-' . time() . '-' . sanitize_title(substr($title, 0, 20)) . '.png';

@@ -90,8 +90,10 @@ class Settings_Manager
             $simple_fields = array(
                 'rss_ai_rewriter_openai_api_key' => 'OpenAI Key',
                 'rss_ai_rewriter_xai_api_key' => 'xAI Key',
+                'rss_ai_rewriter_google_api_key' => 'Google Key',
                 'rss_ai_rewriter_dalle_api_key' => 'DALL-E Key',
                 'rss_ai_rewriter_pexels_api_key' => 'Pexels Key',
+                'rss_ai_rewriter_image_provider' => 'Image Provider',
                 'rss_ai_rewriter_dalle_model' => 'DALL-E Model',
                 'rss_ai_rewriter_post_status' => 'Post Status',
                 'rss_ai_rewriter_post_author' => 'Post Author',
@@ -122,34 +124,87 @@ class Settings_Manager
                 }
             }
 
-            // Cron Interval logic
-            if (isset($data['rss_ai_rewriter_cron_interval'])) {
-                $interval = sanitize_text_field(wp_unslash($data['rss_ai_rewriter_cron_interval']));
-                $old_interval = get_option('rss_ai_rewriter_cron_interval', 'hourly');
-                if ($interval !== $old_interval) {
-                    update_option('rss_ai_rewriter_cron_interval', $interval);
-                    wp_clear_scheduled_hook('rss_ai_cron');
-                    if (get_option('rss_ai_rewriter_enabled', 0)) {
-                        wp_schedule_event(time(), $interval, 'rss_ai_cron');
-                    }
-                    $results['success_messages'][] = __('Cron interval changed.', 'rss-ai-rewriter');
-                    $results['updated'] = true;
-                }
-            }
-
-            // Checkboxes
+            // Checkboxes (Moved BEFORE Cron Logic to ensure 'enabled' status is up to date)
+            $checkboxes = array(
+                'rss_ai_rewriter_featured_image',
+                'rss_ai_rewriter_enable_memory',
+                'rss_ai_rewriter_daily_auto',
+                'rss_ai_rewriter_auto_discard',
+                'rss_ai_rewriter_enabled', // Added explicit enabled check here just in case, though usually manual
+            );
+            // Wait, 'rss_ai_rewriter_enabled' wasn't in the original array?
+            // Let's check the original code again.
+            // Original array: 'featured_image', 'enable_memory', 'daily_auto', 'auto_discard'.
+            // 'rss_ai_rewriter_enabled' is NOT in the array?
+            // Ah, looking at lines 141-146... IT IS NOT!
+            // Where is 'rss_ai_rewriter_enabled' updated? 
+            // It seems it was MISSING from the Update loop?
+            // If it's missing, it never updates?
+            // User said "Save settings to activate".
+            // Let's look closer at line 141.
+            /*
             $checkboxes = array(
                 'rss_ai_rewriter_featured_image',
                 'rss_ai_rewriter_enable_memory',
                 'rss_ai_rewriter_daily_auto',
                 'rss_ai_rewriter_auto_discard',
             );
+            */
+            // Yes, 'rss_ai_rewriter_enabled' is MISSING.
+            // So enabling the plugin via checkbox DOES NOTHING?
+            // That explains why it's not scheduled.
+
+            // Fix 1: Add 'rss_ai_rewriter_enabled' to checkboxes array.
+            // Fix 2: Move the block up.
+
+            $checkboxes = array(
+                'rss_ai_rewriter_featured_image',
+                'rss_ai_rewriter_enable_memory',
+                'rss_ai_rewriter_daily_auto',
+                'rss_ai_rewriter_auto_discard',
+                'rss_ai_rewriter_enabled',
+            );
             foreach ($checkboxes as $opt) {
                 $old = get_option($opt, 0);
                 $new = isset($data[$opt]) ? 1 : 0;
+
+                // Special debugging for enabled switch
+                if ($opt === 'rss_ai_rewriter_enabled' && $old != $new) {
+                    rss_ai_rewriter_debug_log("Main Plugin Status Changed: " . ($new ? 'ENABLED' : 'DISABLED'), 'settings_save');
+                }
+
                 if ($old != $new) {
                     update_option($opt, $new);
                     $results['updated'] = true;
+                }
+            }
+
+            // Cron Interval logic
+            if (isset($data['rss_ai_rewriter_cron_interval'])) {
+                $interval = sanitize_text_field(wp_unslash($data['rss_ai_rewriter_cron_interval']));
+                $old_interval = get_option('rss_ai_rewriter_cron_interval', 'hourly');
+
+                // Force rescheduling if we just enabled the plugin, even if interval didn't change
+                $just_enabled = (isset($data['rss_ai_rewriter_enabled']) && !get_option('rss_ai_rewriter_enabled', 0));
+                // Wait, get_option returns NEW value if we updated it above? Yes.
+                $is_enabled = get_option('rss_ai_rewriter_enabled', 0);
+
+                if ($interval !== $old_interval || $is_enabled) { // Logic check: If enabled, ensure schedule exists
+                    update_option('rss_ai_rewriter_cron_interval', $interval);
+
+                    // Always clear first to be safe
+                    wp_clear_scheduled_hook('rss_ai_cron');
+
+                    if ($is_enabled) {
+                        if (!wp_next_scheduled('rss_ai_cron')) {
+                            wp_schedule_event(time(), $interval, 'rss_ai_cron');
+                            rss_ai_rewriter_debug_log("Cron Scheduled: $interval", 'cron_setup');
+                        }
+                    }
+                    if ($interval !== $old_interval) {
+                        $results['success_messages'][] = __('Cron interval changed.', 'rss-ai-rewriter');
+                        $results['updated'] = true;
+                    }
                 }
             }
 

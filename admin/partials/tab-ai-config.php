@@ -47,44 +47,147 @@ $ai_config_style = ($tab === 'ai-config') ? 'display:block;' : 'display:none;';
             </tr>
 
             <?php
-            $model_groups = array(
-                'xAI (Grok)' => array(
-                    'grok-4-1-fast-reasoning' => 'Grok 4.1 Fast (Reasoning)',
-                    'grok-4-1-fast-non-reasoning' => 'Grok 4.1 Fast (Non-Reasoning)',
-                ),
-            );
+            // Initial dynamic load attempt or fallback
+            $current_main_model = get_option('rss_ai_rewriter_model', 'gpt-4o-mini');
+            $current_prior_model = get_option('rss_ai_rewriter_prioritization_model', 'gpt-4o-mini');
 
-            foreach (array('model' => 'Main Writing Model', 'prioritization_model' => 'Prioritization Model') as $opt => $label):
-                $current_val = get_option('rss_ai_rewriter_' . $opt, 'grok-4-1-fast-reasoning');
-                ?>
-                <tr>
+            // Standard curated list for fallback/initial view
+            $known_models = array(
+                'OpenAI' => array('gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo'),
+                'xAI (Grok)' => array('grok-beta', 'grok-4-1-fast-reasoning', 'grok-4-1-fast-non-reasoning'),
+                'Google (Gemini)' => array('gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-2.0-flash-exp'),
+            );
+            ?>
+
+            <?php foreach (array('model' => 'Main Writing Model', 'prioritization_model' => 'Prioritization Model') as $opt => $label): ?>
+                <?php $current_val = get_option('rss_ai_rewriter_' . $opt, 'gpt-4o-mini'); ?>
+                <tr class="model-selector-row">
                     <th scope="row">
                         <?php echo esc_html(__($label, 'rss-ai-rewriter')); ?>
                     </th>
                     <td>
-                        <select name="rss_ai_rewriter_<?php echo esc_attr($opt); ?>">
-                            <?php foreach ($model_groups as $group_label => $models): ?>
-                                <optgroup label="<?php echo esc_attr($group_label); ?>">
-                                    <?php foreach ($models as $key => $name): ?>
-                                        <option value="<?php echo esc_attr($key); ?>" <?php selected($current_val, $key); ?>>
-                                            <?php echo esc_html($name); ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </optgroup>
-                            <?php endforeach; ?>
-                        </select>
+                        <div style="display: flex; gap: 10px; align-items: center;">
+                            <select name="rss_ai_rewriter_<?php echo esc_attr($opt); ?>" class="rss-ai-model-select"
+                                style="min-width: 300px;">
+                                <!-- Curated / Cached Models -->
+                                <option value="<?php echo esc_attr($current_val); ?>" selected>
+                                    <?php echo esc_html($current_val); ?> (Current)
+                                </option>
+                                <?php foreach ($known_models as $group => $models): ?>
+                                    <optgroup label="<?php echo esc_attr($group); ?>">
+                                        <?php foreach ($models as $m): ?>
+                                            <?php if ($m !== $current_val): ?>
+                                                <option value="<?php echo esc_attr($m); ?>">
+                                                    <?php echo esc_html($m); ?>
+                                                </option>
+                                            <?php endif; ?>
+                                        <?php endforeach; ?>
+                                    </optgroup>
+                                <?php endforeach; ?>
+                            </select>
+
+                            <button type="button" class="button button-secondary rss-ai-refresh-models"
+                                title="Fetch latest models from APIs">
+                                🔄 Refresh
+                            </button>
+                        </div>
                         <p class="description">
                             <?php
                             if ($opt === 'model') {
-                                echo esc_html(__('Model used for rewriting content and generating titles.', 'rss-ai-rewriter'));
+                                echo esc_html(__('Model used for rewriting content. Click Refresh to fetch real-time lists from providers.', 'rss-ai-rewriter'));
                             } else {
-                                echo esc_html(__('Model used specifically for news analysis and scoring.', 'rss-ai-rewriter'));
+                                echo esc_html(__('Model used for analysis/scoring. Use "mini" or "flash" models to save money.', 'rss-ai-rewriter'));
                             }
                             ?>
                         </p>
                     </td>
                 </tr>
             <?php endforeach; ?>
+
+            <script>
+                jQuery(document).ready(function ($) {
+                    $('.rss-ai-refresh-models').on('click', function () {
+                        var btn = $(this);
+                        var selects = $('.rss-ai-model-select');
+
+                        if (btn.prop('disabled')) return;
+
+                        btn.prop('disabled', true).text('⏳ Fetching...');
+
+                        // We need to fetch from all 3 providers potentially
+                        var providers = ['openai', 'xai', 'google'];
+                        var allModels = {};
+                        var completed = 0;
+
+                        providers.forEach(function (provider) {
+                            $.post(ajaxurl, {
+                                action: 'rss_ai_fetch_models',
+                                provider: provider,
+                                nonce: '<?php echo wp_create_nonce("rss_ai_rewriter_settings"); ?>' // Should use localized nonce ideally
+                            }, function (response) {
+                                if (response.success) {
+                                    allModels[provider] = response.data.models;
+                                } else {
+                                    console.warn('Failed to fetch ' + provider + ': ' + response.data.message);
+                                }
+                            }).always(function () {
+                                completed++;
+                                if (completed === providers.length) {
+                                    rebuildSelectors(allModels);
+                                    btn.prop('disabled', false).text('🔄 Refresh');
+                                }
+                            });
+                        });
+
+                        function rebuildSelectors(modelsData) {
+                            selects.each(function () {
+                                var select = $(this);
+                                var currentVal = select.val();
+                                select.empty();
+
+                                // Re-add user's current choice first if desired, or just build groups
+                                // Let's build organized groups
+
+                                // OpenAI
+                                if (modelsData.openai && modelsData.openai.length) {
+                                    var group = $('<optgroup label="OpenAI"></optgroup>');
+                                    modelsData.openai.forEach(function (m) {
+                                        group.append(new Option(m, m));
+                                    });
+                                    select.append(group);
+                                }
+
+                                // xAI
+                                if (modelsData.xai && modelsData.xai.length) {
+                                    var group = $('<optgroup label="xAI (Grok)"></optgroup>');
+                                    modelsData.xai.forEach(function (m) {
+                                        group.append(new Option(m, m));
+                                    });
+                                    select.append(group);
+                                }
+
+                                // Google
+                                if (modelsData.google && modelsData.google.length) {
+                                    var group = $('<optgroup label="Google (Gemini)"></optgroup>');
+                                    modelsData.google.forEach(function (m) {
+                                        group.append(new Option(m, m));
+                                    });
+                                    select.append(group);
+                                }
+
+                                // Restore selection if it exists in new list, else keep it as separate option
+                                // Actually, keeping the old value is safer
+                                select.val(currentVal);
+                                if (!select.val()) {
+                                    select.prepend(new Option(currentVal + ' (Saved)', currentVal, true, true));
+                                }
+                            });
+                            alert('Models updated from APIs!');
+                        }
+                    });
+                });
+            </script>
+
 
             <?php
             // NOTE: Grok Thread UI removed - threading is disabled in AI_Client for stateless operation.
@@ -93,7 +196,9 @@ $ai_config_style = ($tab === 'ai-config') ? 'display:block;' : 'display:none;';
 
             <?php if (strpos(get_option('rss_ai_rewriter_model', 'gpt-4o-mini'), 'grok') !== false): ?>
                 <tr>
-                    <th scope="row"><?php esc_html_e('Grok Tools', 'rss-ai-rewriter'); ?></th>
+                    <th scope="row">
+                        <?php esc_html_e('Grok Tools', 'rss-ai-rewriter'); ?>
+                    </th>
                     <td>
                         <fieldset>
                             <label for="rss_ai_rewriter_grok_web_search">

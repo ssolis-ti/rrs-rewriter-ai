@@ -141,4 +141,23 @@ jQuery(document).ready(function ($) {
         var isGrok = $(this).val().indexOf('grok') !== -1;
         $('#xai-thread-row').toggle(isGrok);
     });
+
+    // Image Provider Toggle (Hide DALL-E model if Google is selected)
+    $('select[name="rss_ai_rewriter_image_provider"]').on('change', function () {
+        var val = $(this).val();
+        var $dalleRow = $('select[name="rss_ai_rewriter_dalle_model"]').closest('tr');
+
+        if (val === 'google') {
+            $dalleRow.hide();
+            // Optional: Insert a helper text if not present
+            if ($('#google-image-helper').length === 0) {
+                $(this).closest('td').append('<p id="google-image-helper" class="description" style="color: green; margin-top:5px;">✅ Google Imagen 3 will be used.</p>');
+            } else {
+                $('#google-image-helper').show();
+            }
+        } else {
+            $dalleRow.show();
+            $('#google-image-helper').hide();
+        }
+    }).trigger('change');
 });

@@ -78,18 +78,20 @@ class AI_Rewriter
 		// NOTE: GPT Image uses the SAME OpenAI API Key (no separate DALL-E key needed)
 		$openai_key = trim(get_option('rss_ai_rewriter_openai_api_key', ''));
 		$xai_key = trim(get_option('rss_ai_rewriter_xai_api_key', ''));
+		$google_key = trim(get_option('rss_ai_rewriter_google_api_key', ''));
 		$pexels_key = trim(get_option('rss_ai_rewriter_pexels_api_key', ''));
 
 		$current_model = get_option('rss_ai_rewriter_model', 'grok-4-1-fast-reasoning');
-		// Force Grok if legacy OpenAI model is saved
-		if (strpos((string) $current_model, 'grok') === false) {
-			$current_model = 'grok-4-1-fast-reasoning';
-		}
+		// Force Grok if legacy OpenAI model is saved AND NOT gemini
+		// if (strpos((string) $current_model, 'grok') === false && strpos((string) $current_model, 'gemini') === false) {
+		//    $current_model = 'grok-4-1-fast-reasoning';
+		// }
+		// Let's trust the user choice now that we support all 3
 		$this->model = (string) $current_model;
 
 		// 2. Instantiate Services
 		// AI_Image_Service now uses OpenAI key for GPT Image (gpt-image-1)
-		$this->client = new AI_Client($openai_key, $xai_key);
+		$this->client = new AI_Client($openai_key, $xai_key, $google_key);
 		$this->image_service = new AI_Image_Service($openai_key, $pexels_key);
 
 		// Debug: Log key status (masked for security)

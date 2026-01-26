@@ -82,6 +82,7 @@ class Plugin_Setup
             'rss_ai_rewriter_feeds' => '',
             'rss_ai_rewriter_openai_api_key' => '',
             'rss_ai_rewriter_xai_api_key' => '',
+            'rss_ai_rewriter_google_api_key' => '',
             'rss_ai_rewriter_provider' => 'openai',
             'rss_ai_rewriter_dalle_api_key' => '',
             'rss_ai_rewriter_pexels_api_key' => '',
