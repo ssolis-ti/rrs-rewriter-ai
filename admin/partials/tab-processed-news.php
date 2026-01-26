@@ -192,6 +192,7 @@ $processed_news_style = ($tab === 'processed_news') ? 'display:block;' : 'displa
             <tr>
                 <th class="manage-column column-cb check-column"><input type="checkbox" id="select-all-logs-table"></th>
                 <th><?php esc_html_e('Title', 'rss-ai-rewriter'); ?></th>
+                <th><?php esc_html_e('Priority', 'rss-ai-rewriter'); ?></th> <!-- Added Priority Column -->
                 <th><?php esc_html_e('Original URL', 'rss-ai-rewriter'); ?></th>
                 <th><?php esc_html_e('Post Status', 'rss-ai-rewriter'); ?></th>
                 <th><?php esc_html_e('Date', 'rss-ai-rewriter'); ?></th>
@@ -201,7 +202,7 @@ $processed_news_style = ($tab === 'processed_news') ? 'display:block;' : 'displa
         <tbody id="processed-logs-list">
             <?php if (empty($paginated_logs)): ?>
                 <tr>
-                    <td colspan="6" class="rss-ai-empty-state">
+                    <td colspan="7" class="rss-ai-empty-state">
                         <?php esc_html_e('No processed news yet. Process pending items to see results here.', 'rss-ai-rewriter'); ?>
                     </td>
                 </tr>
@@ -214,11 +215,39 @@ $processed_news_style = ($tab === 'processed_news') ? 'display:block;' : 'displa
                     $log_id = $log['log_id'] ?? '';
                     $post_id = intval($log['post_id'] ?? 0);
                     $status_class = isset($log['status']) ? esc_attr('status-' . $log['status']) : 'status-error';
+
+                    // Priority Logic
+                    $score = intval($log['score'] ?? 0);
+                    $category = strtoupper($log['category'] ?? '');
+                    $priority_emoji = '';
+                    $priority_class = 'score-low';
+
+                    if ($category === 'URGENT' || $score >= 9) {
+                        $priority_emoji = '🚨';
+                        $priority_class = 'score-urgent';
+                    } elseif ($category === 'IMPORTANT' || $score >= 7) {
+                        $priority_emoji = '⭐';
+                        $priority_class = 'score-high';
+                    } elseif ($score >= 4 || $category === 'NORMAL') {
+                        $priority_emoji = '📝';
+                        $priority_class = 'score-medium';
+                    } else {
+                        $priority_emoji = '📉';
+                    }
                     ?>
                     <tr data-log-id="<?php echo esc_attr($log_id); ?>">
                         <td class="check-column"><input type="checkbox" class="log-select"
                                 data-log-id="<?php echo esc_attr($log_id); ?>"></td>
                         <td><strong><?php echo esc_html($log['title'] ?? ''); ?></strong></td>
+                        <!-- Added Priority Cell -->
+                        <td>
+                            <span class="<?php echo $priority_class; ?>"
+                                style="padding: 2px 6px; border-radius: 4px; font-weight: bold;">
+                                <?php echo $priority_emoji . ' ' . ($score > 0 ? $score : '-'); ?>
+                                <?php if ($category && $category !== '-')
+                                    echo ' <small>(' . esc_html($category) . ')</small>'; ?>
+                            </span>
+                        </td>
                         <td><a href="<?php echo esc_url($log['link'] ?? ''); ?>" target="_blank" rel="noopener"
                                 class="rss-ai-link"><?php echo esc_html($log['link'] ?? ''); ?></a></td>
                         <td><span
@@ -232,9 +261,7 @@ $processed_news_style = ($tab === 'processed_news') ? 'display:block;' : 'displa
                                 <a href="<?php echo esc_url(admin_url('post.php?action=edit&post=' . $post_id)); ?>"
                                     class="button button-small"><?php esc_html_e('Edit', 'rss-ai-rewriter'); ?></a>
                                 <a href="#" class="rss-ai-reprocess button button-small"
-                                    data-post-id="<?php echo esc_attr($post_id); ?>"><?php esc_html_e('Reprocess AI', 'rss-ai-rewriter'); ?></a>
-                                <a href="#" class="rss-ai-variant button button-small"
-                                    data-post-id="<?php echo esc_attr($post_id); ?>"><?php esc_html_e('Variant', 'rss-ai-rewriter'); ?></a>
+                                    data-post-id="<?php echo esc_attr($post_id); ?>"><?php esc_html_e('Reprocess', 'rss-ai-rewriter'); ?></a>
                             <?php else: ?>
                                 <span class="rss-ai-status status-error"><?php esc_html_e('Error', 'rss-ai-rewriter'); ?></span>
                             <?php endif; ?>

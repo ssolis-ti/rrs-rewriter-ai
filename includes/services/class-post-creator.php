@@ -27,7 +27,7 @@ class Service_Post_Creator
         $defaults = array(
             'post_title' => '',
             'post_content' => '',
-            'post_status' => get_option('rss_ai_rewriter_post_status', 'draft'),
+            'post_status' => get_option('rss_ai_rewriter_post_status', 'publish'),
             'post_type' => 'post',
             'post_author' => get_option('rss_ai_rewriter_post_author', get_current_user_id()),
             'post_date' => current_time('mysql'),

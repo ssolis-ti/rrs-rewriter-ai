@@ -16,7 +16,7 @@
  * Plugin Name: RSS AI Rewriter
  * Plugin URI:  https://www.saiberaysen.cl/rss-ai-rewriter
  * Description: Automatically fetch RSS feeds, rewrite content using AI, and publish SEO-optimized posts.
- * Version:     1.4.0
+ * Version:     1.4.1
  * Author:      SaiberAysen
  * Author URI:  https://www.saiberaysen.cl
  * License:     Proprietary - All Rights Reserved
@@ -32,7 +32,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('RSS_AI_REWRITER_VERSION', '1.4.0');
+define('RSS_AI_REWRITER_VERSION', '1.4.1');
 define('RSS_AI_REWRITER_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('RSS_AI_REWRITER_PLUGIN_URL', plugin_dir_url(__FILE__));
 

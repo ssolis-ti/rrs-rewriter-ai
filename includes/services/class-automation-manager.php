@@ -92,12 +92,14 @@ class Automation_Manager
         $max_posts = max(1, min(10, (int) get_option('rss_ai_rewriter_max_daily_posts', 5)));
         $min_score = max(1, min(10, (int) get_option('rss_ai_rewriter_min_score', 8)));
         $auto_discard = (bool) get_option('rss_ai_rewriter_auto_discard', 0);
+        $post_status = get_option('rss_ai_rewriter_post_status', 'publish'); // AUDIT: Default to publish
 
         rss_ai_rewriter_debug_log(sprintf(
-            'Config loaded: max_posts=%d, min_score=%d, auto_discard=%s',
+            'Config loaded: max_posts=%d, min_score=%d, auto_discard=%s, status=%s',
             $max_posts,
             $min_score,
-            $auto_discard ? 'ON' : 'OFF'
+            $auto_discard ? 'ON' : 'OFF',
+            strtoupper($post_status)
         ), 'auto_publisher');
 
         // =====================================================
@@ -335,8 +337,12 @@ class Automation_Manager
                         'status' => 'published',
                         'post_id' => $post_id,
                         'date' => current_time('mysql'),
+                        'date' => current_time('mysql'),
                         'permalink' => get_permalink($post_id),
                         'source' => 'AutoDaily',
+                        // AUDIT FIX: Pass AI Score/Category to Log
+                        'score' => $winner_score,
+                        'category' => isset($winner_data['category']) ? $winner_data['category'] : '-',
                     ));
                 } else {
                     $error_msg = "Post Publisher returned 0 for '{$item_title}'";

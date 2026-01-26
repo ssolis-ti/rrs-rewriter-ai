@@ -168,6 +168,9 @@ function rss_ai_rewriter_add_log($log_data)
         'status' => isset($log_data['status']) ? sanitize_text_field($log_data['status']) : 'unknown',
         'post_id' => isset($log_data['post_id']) ? intval($log_data['post_id']) : 0,
         'date' => current_time('Y-m-d H:i:s'),
+        // AUDIT FIX: Store AI Score and Category in logs
+        'score' => isset($log_data['score']) ? intval($log_data['score']) : 0,
+        'category' => isset($log_data['category']) ? sanitize_text_field($log_data['category']) : '-',
     );
 
     $logs[] = $log_entry;
