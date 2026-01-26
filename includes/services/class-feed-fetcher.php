@@ -74,6 +74,8 @@ class Service_Feed_Fetcher
             }
 
             // 3. Extract Items (Max 100)
+            // We fetch up to 100 items to ensure we don't miss news if the feed is active.
+            // Duplicate filtering happens in RSS_Manager based on GUIDs.
             $raw_items = $feed->get_items(0, 100);
 
             foreach ($raw_items as $item) {

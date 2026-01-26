@@ -51,16 +51,17 @@ class Automation_Manager
      * 
      * WORKFLOW STEPS:
      * ----------------
-     * 1. VALIDATE    → Check if feature is enabled
-     * 2. CONFIGURE   → Load user settings (max posts, min score, auto-discard)
-     * 3. FETCH       → Get pending items from database
-     * 4. PRIORITIZE  → Call AI to rank items by importance
-     * 5. FILTER      → Auto-discard low-score items if enabled
-     * 6. SELECT      → Pick top N winners by score
-     * 7. PUBLISH     → Create WordPress posts for each winner
-     * 8. CLEANUP     → Remove published items from pending queue
+     * 1. VALIDATE    → Check if feature is enabled.
+     * 2. CONFIGURE   → Load user settings (max posts, min score, auto-discard).
+     * 3. FETCH       → Get pending items from database.
+     * 4. PRIORITIZE  → Call AI to rank items by importance.
+     * 5. FILTER      → Auto-discard low-score items if enabled.
+     * 6. SELECT      → Pick top N winners by score.
+     * 7. CAP LIMIT   → [CRITICAL] Sort by Score and slice to `max_daily_posts`.
+     * 8. PUBLISH     → Create WordPress posts for each winner.
+     * 9. CLEANUP     → Remove published items from pending queue.
      * 
-     * @return array Summary of results for logging/testing
+     * @return array Summary of results for logging/testing.
      */
     public function run_daily_cycle($force_run = false)
     {

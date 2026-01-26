@@ -133,6 +133,9 @@ class AI_Image_Service
             rss_ai_rewriter_debug_log("GPT Image Refused (Non-200): " . substr($body_raw, 0, 500), 'ai_image_error');
             // Attempt to decode error
             $err_body = json_decode($body_raw, true);
+            // [CRITICAL] BILLING PROTECTION
+            // Detect if OpenAI Hard Limit is reached.
+            // If true, auto-disable the image generation feature to prevent runaway errors/costs.
             if (isset($err_body['error']['code']) && $err_body['error']['code'] === 'billing_hard_limit_reached') {
                 rss_ai_rewriter_debug_log("CRITICAL: OpenAI Billing Hard Limit Reached. Disabling Image Generation to prevent further errors.", 'ai_image_critical');
                 update_option('rss_ai_rewriter_featured_image', 0);
