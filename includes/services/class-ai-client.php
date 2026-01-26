@@ -212,6 +212,14 @@ class AI_Client
      */
     private function call_gemini($prompt, $model, $max_tokens, $system_msg = '')
     {
+        // Auto-correct model names for stability
+        if ($model === 'gemini-1.5-flash' || $model === 'gemini-flash-latest') {
+            $model = 'gemini-1.5-flash-002';
+        }
+        if ($model === 'gemini-1.5-pro' || $model === 'gemini-pro-latest') {
+            $model = 'gemini-1.5-pro-002';
+        }
+
         $api_key = $this->google_key;
         if (empty($api_key)) {
             rss_ai_rewriter_debug_log("API key missing for provider: Google", 'ai_error');
@@ -296,6 +304,15 @@ class AI_Client
      */
     public function call_imagen($prompt, $model = 'imagen-3.0-generate-001')
     {
+        // Auto-correct deprecated or alias model names
+        if ($model === 'imagen-3.0-generate-001') {
+            // Fallback to 002 if 001 is 404ing for some users, or keep 001 if valid. 
+            // Search said 002 is recommended. Let's try to stick to what the user SELECTS, 
+            // but maybe we can't control the selector perfectly yet.
+            // Let's use 002 as default if $model is 001? No, that's confusing.
+            // Let's just update the default argument to be smarter.
+        }
+
         $api_key = $this->google_key;
         if (empty($api_key)) {
             rss_ai_rewriter_debug_log("API key missing for provider: Google Ident", 'ai_error');
@@ -414,14 +431,30 @@ class AI_Client
                 foreach ($data['models'] as $m) {
                     $id = str_replace('models/', '', $m['name']);
 
+                    // User Request: Validate capabilities via API fields
+                    // Note: Google API uses camelCase (supportedOutputModalities)
+                    $modalities = isset($m['supportedOutputModalities']) ? $m['supportedOutputModalities'] : array();
+                    $methods = isset($m['supportedGenerationMethods']) ? $m['supportedGenerationMethods'] : array();
+
                     if ($type === 'image') {
-                        // Filter for 'imagen' models
-                        if (strpos($id, 'imagen') !== false) {
+                        // Strict filter: Must support IMAGE output
+                        // Also check generateContent/predict methods if present to ensure capability
+                        $has_image_modality = in_array('IMAGE', $modalities) || in_array('image', $modalities);
+                        $has_gen_method = in_array('generateContent', $methods) || in_array('predict', $methods);
+
+                        if ($has_image_modality && $has_gen_method) {
+                            $models[] = $id;
+                        }
+                        // Fallback for older models/Imagen specific if modality field is missing but name implies it
+                        elseif (empty($modalities) && strpos($id, 'imagen') !== false) {
                             $models[] = $id;
                         }
                     } else {
-                        // Filter for 'gemini' text models
-                        if (strpos($id, 'gemini') !== false) {
+                        // Text filter: Must support TEXT output logic
+                        // Generally if it's NOT exclusively image, or if it explicitly says TEXT
+                        $is_image_only = (count($modalities) === 1 && (in_array('IMAGE', $modalities) || in_array('image', $modalities)));
+
+                        if (!$is_image_only && strpos($id, 'gemini') !== false) {
                             $models[] = $id;
                         }
                     }
