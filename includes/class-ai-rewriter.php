@@ -281,8 +281,8 @@ class AI_Rewriter
 
 		$prompt_users = get_option('rss_ai_rewriter_prioritization_prompt', '');
 
-		// Inject Category Instructions if not present
-		if (strpos($prompt_users, 'CATEGORY') === false) {
+		// Inject Category Instructions if not present (Case Insensitive Check)
+		if (stripos($prompt_users, 'category') === false) {
 			$prompt_users .= "\n\nCRITICAL: You MUST categorize each item into one of three categories: 'URGENT' (Must be published), 'IMPORTANT' (High value), or 'NORMAL' (Can wait or discard). Return JSON with 'id', 'score', 'reason', and 'category'.";
 		}
 

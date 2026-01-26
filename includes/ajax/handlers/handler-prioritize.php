@@ -76,7 +76,12 @@ function rss_ai_rewriter_ajax_prioritize_pending()
         // Check if it's in the kept list to update meta
         $is_kept = false;
         foreach ($kept_items_meta as $meta) {
-            if ($meta['id'] === $p_id) {
+            // Loose ID Matching: AI might strip 'item_' prefix or change quotes
+            $meta_id = strval($meta['id']);
+            $pending_id = strval($p_id);
+
+            // Check if one contains the other (e.g. "123" inside "item_123")
+            if ($meta_id === $pending_id || strpos($pending_id, $meta_id) !== false || strpos($meta_id, $pending_id) !== false) {
                 $pending_item['ai_score'] = isset($meta['score']) ? intval($meta['score']) : 0;
                 $pending_item['ai_reason'] = isset($meta['reason']) ? sanitize_text_field($meta['reason']) : '';
                 $pending_item['ai_category'] = isset($meta['category']) ? sanitize_text_field($meta['category']) : 'NORMAL';
