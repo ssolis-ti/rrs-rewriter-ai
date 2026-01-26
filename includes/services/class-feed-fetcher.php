@@ -73,9 +73,8 @@ class Service_Feed_Fetcher
                 continue;
             }
 
-            // 3. Extract Items
-            $feed->set_item_limit(200);
-            $raw_items = $feed->get_items();
+            // 3. Extract Items (Max 100)
+            $raw_items = $feed->get_items(0, 100);
 
             foreach ($raw_items as $item) {
                 $items[] = $this->normalize_item($item, $feed_url);

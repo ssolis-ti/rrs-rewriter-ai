@@ -193,7 +193,7 @@ $processed_news_style = ($tab === 'processed_news') ? 'display:block;' : 'displa
             <tr>
                 <th class="manage-column column-cb check-column"><input type="checkbox" id="select-all-logs-table"></th>
                 <th><?php esc_html_e('Title', 'rss-ai-rewriter'); ?></th>
-                <th><?php esc_html_e('Priority', 'rss-ai-rewriter'); ?></th> <!-- Added Priority Column -->
+                <!-- Priority Column Removed as per User Request -->
                 <th><?php esc_html_e('Original URL', 'rss-ai-rewriter'); ?></th>
                 <th><?php esc_html_e('Post Status', 'rss-ai-rewriter'); ?></th>
                 <th><?php esc_html_e('Date', 'rss-ai-rewriter'); ?></th>
@@ -240,15 +240,7 @@ $processed_news_style = ($tab === 'processed_news') ? 'display:block;' : 'displa
                         <td class="check-column"><input type="checkbox" class="log-select"
                                 data-log-id="<?php echo esc_attr($log_id); ?>"></td>
                         <td><strong><?php echo esc_html($log['title'] ?? ''); ?></strong></td>
-                        <!-- Added Priority Cell -->
-                        <td>
-                            <span class="<?php echo $priority_class; ?>"
-                                style="padding: 2px 6px; border-radius: 4px; font-weight: bold;">
-                                <?php echo $priority_emoji . ' ' . ($score > 0 ? $score : '-'); ?>
-                                <?php if ($category && $category !== '-')
-                                    echo ' <small>(' . esc_html($category) . ')</small>'; ?>
-                            </span>
-                        </td>
+                        <!-- Priority Data Removed -->
                         <td><a href="<?php echo esc_url($log['link'] ?? ''); ?>" target="_blank" rel="noopener"
                                 class="rss-ai-link"><?php echo esc_html($log['link'] ?? ''); ?></a></td>
                         <td><span
