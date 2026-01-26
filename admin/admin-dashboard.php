@@ -57,7 +57,7 @@ function rss_ai_rewriter_admin_page()
 	settings_errors('rss_ai_rewriter');
 
 	echo '<div class="wrap">';
-	echo '<h1>' . esc_html(__('RSS AI Rewriter', 'rss-ai-rewriter'));
+	echo '<h1>' . esc_html(__('RSS AI Rewriter', 'rss-ai-rewriter')) . ' <span style="font-size: 0.5em; color: #666;">v' . RSS_AI_REWRITER_VERSION . '</span>';
 
 	// AUDIT PHASE 3: Emergency Stop Button
 	$is_stopped = rss_ai_rewriter_is_emergency_stopped();
