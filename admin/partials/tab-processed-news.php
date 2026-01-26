@@ -111,9 +111,12 @@ $processed_news_style = ($tab === 'processed_news') ? 'display:block;' : 'displa
                             <?php endif; ?>
                         </td>
                         <td>
-                            <div class="ai-score-badge <?php echo $score_class; ?>"><?php echo ($score > 0 ? $score : '?'); ?>
+                            <div class="ai-score-badge <?php echo $score_class; ?>">
+                                <?php echo ($score > 0 ? $score : '-'); ?>
                             </div>
-                            <span class="rss-ai-score-label"><?php echo $priority_emoji . ' ' . $priority_label; ?></span>
+                            <span class="rss-ai-score-label" style="display:block; margin-top:2px;">
+                                <?php echo $priority_emoji . ' ' . $priority_label; ?>
+                            </span>
                         </td>
                         <td><a href="<?php echo esc_url($item['link'] ?? ''); ?>" target="_blank" rel="noopener"
                                 class="rss-ai-link"><?php echo esc_html($item['link'] ?? ''); ?></a></td>
