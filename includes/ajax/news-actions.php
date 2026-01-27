@@ -41,3 +41,4 @@ require_once __DIR__ . '/handlers/handler-variant.php';
 require_once __DIR__ . '/handlers/handler-prioritize.php';
 require_once __DIR__ . '/handlers/handler-control.php';
 require_once __DIR__ . '/handlers/handler-models.php';
+require_once __DIR__ . '/handlers/handler-debug.php';

@@ -196,4 +196,33 @@ jQuery(document).ready(function ($) {
             $btn.prop('disabled', false).text('🔄 Refresh');
         });
     });
+    // Manual Cron Handler
+    $('#rss-ai-manual-cron').on('click', function (e) {
+        e.preventDefault();
+        var $btn = $(this);
+        var $status = $('#rss-ai-cron-status');
+
+        if ($btn.prop('disabled')) return;
+        $btn.prop('disabled', true).text('⏳ Running...');
+        $status.text('');
+
+        $.post(Core.ajaxUrl, {
+            action: 'rss_ai_rewriter_manual_import',
+            nonce: Core.nonce
+        }, function (response) {
+            $btn.prop('disabled', false).text('Run Manual Import');
+            if (response.success) {
+                Core.showSuccessToast(response.data);
+                $status.html('<span style="color:green; font-weight:bold;">✅ ' + response.data + '</span>');
+                setTimeout(function () { location.reload(); }, 2000);
+            } else {
+                Core.showErrorToast(response.data);
+                $status.html('<span style="color:red;">❌ ' + response.data + '</span>');
+            }
+        }).fail(function () {
+            $btn.prop('disabled', false).text('Run Manual Import');
+            Core.showErrorToast('Network error');
+        });
+    });
+
 });

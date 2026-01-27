@@ -213,11 +213,13 @@ class AI_Client
     private function call_gemini($prompt, $model, $max_tokens, $system_msg = '')
     {
         // Auto-correct model names for stability
-        if ($model === 'gemini-1.5-flash' || $model === 'gemini-flash-latest') {
-            $model = 'gemini-1.5-flash-002';
+        // 'gemini-flash-latest' is an alias often used in UI but not API. Map to standard 'gemini-1.5-flash'.
+        // Avoid forcing '001' or '002' unless necessary, as it can cause 404s if strict versions aren't available.
+        if ($model === 'gemini-flash-latest') {
+            $model = 'gemini-1.5-flash';
         }
-        if ($model === 'gemini-1.5-pro' || $model === 'gemini-pro-latest') {
-            $model = 'gemini-1.5-pro-002';
+        if ($model === 'gemini-pro-latest') {
+            $model = 'gemini-1.5-pro';
         }
 
         $api_key = $this->google_key;
@@ -276,6 +278,9 @@ class AI_Client
         if ($code != 200) {
             $error_detail = isset($data['error']['message']) ? $data['error']['message'] : 'Unknown error';
             rss_ai_rewriter_debug_log("Gemini API Error ({$code}): {$error_detail}", 'ai_error');
+
+            // Auto-fallback: If 404 on a specific version, try generic alias? 
+            // Only if we haven't already. But for now, just log.
             return false;
         }
 
@@ -290,6 +295,7 @@ class AI_Client
         rss_ai_rewriter_debug_log("Gemini Response unexpected format: " . substr($body, 0, 100), 'ai_error');
         return false;
     }
+
     /**
      * Call Google Imagen API (Generate Images)
      * 
@@ -305,13 +311,11 @@ class AI_Client
     public function call_imagen($prompt, $model = 'imagen-3.0-generate-001')
     {
         // Auto-correct deprecated or alias model names
+        // Log error showed 001 is 404. Let's redirect 001 to 002.
         if ($model === 'imagen-3.0-generate-001') {
-            // Fallback to 002 if 001 is 404ing for some users, or keep 001 if valid. 
-            // Search said 002 is recommended. Let's try to stick to what the user SELECTS, 
-            // but maybe we can't control the selector perfectly yet.
-            // Let's use 002 as default if $model is 001? No, that's confusing.
-            // Let's just update the default argument to be smarter.
+            $model = 'imagen-3.0-generate-002';
         }
+
 
         $api_key = $this->google_key;
         if (empty($api_key)) {
