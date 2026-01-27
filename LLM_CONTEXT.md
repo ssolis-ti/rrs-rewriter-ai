@@ -25,9 +25,12 @@ This plugin is an automated news aggregator and rewriter for WordPress. It fetch
     -   **Role**: The "Hands".
     -   **Responsibility**: Creates WP Post objects, uploads images, sets taxonomies.
 
-5.  **Admin Handlers** (`includes/ajax/handlers/`):
-    -   **Role**: The "Control Panel".
-    -   **Key Handler**: `handler-prioritize.php` - Manages the AJAX request to rank pending items manually.
+6.  **AI & Model Logic** (`includes/services/class-ai-client.php`, `class-ai-image-service.php`):
+    -   **Smart Fallback** (v1.5.6+):
+        -   **429 (Quota)**: Auto-retries after 3-4s.
+        -   **404 (Missing)**: Chains fallbacks (e.g., `flash` -> `pro` -> `flash-001`).
+        -   **Imagen**: Bidirectional fallback (002 <-> 001).
+    -   **Visual Agent**: Now uses the **Global Content Model** setting for prompt generation prompts (no longer hardcoded).
 
 ## 🚨 Critical Constraints & Alerts
 
@@ -53,15 +56,15 @@ This plugin is an automated news aggregator and rewriter for WordPress. It fetch
 ## 🔄 Data Flow
 1.  **Cron/Manual Trigger** -> `Automation_Manager::run_daily_cycle()`
 2.  `RSS_Manager::get_new_items()` -> Fetches & Dedupes -> stored in `rss_ai_rewriter_pending_items`.
-3.  `AI_Rewriter::prioritize_items()` -> Sends batch to LLM -> Returns Scores/Categories.
+3.  `AI_Rewriter::prioritize_items()` -> Sends batch to LLM (JSON stripped) -> Returns Scores/Categories.
 4.  `Automation_Manager` -> Filters List -> **Sorts by Score** -> **Slices to Max Limit**.
-5.  `Post_Publisher` -> Generates Content -> Generates Image (Check Billing) -> Inserts Post.
+5.  `Post_Publisher` -> Generates Content -> Image Agent (User Model) -> Imagen (w/Fallback) -> Inserts Post.
 6.  `rss_ai_rewriter_logs` -> Updates success/failure log.
 
 ## 🛠️ Debugging
 -   **Logs**: Stored in WP Option `rss_ai_rewriter_debug_log`.
 -   **View**: Admin Dashboard -> Debug Tab.
 -   **Common Issues**:
-    -   "5 posts published when limit is 1": Fixed in v1.4.3 (Automation Manager).
-    -   "Image generation failed": Check Billing Limit alert.
+    -   "404 Not Found": Check if model exists or is whitelisted. (Fallback usually handles this).
+    -   "JSON Fatal Error": Logged if LLM returns bad JSON. (v1.5.7 regex fixer mitigates this).
     -   "No news fetching": Check RSS Feed URL validity in Feed Fetcher comments.
