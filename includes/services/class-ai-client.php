@@ -266,6 +266,13 @@ class AI_Client
 
         $response = wp_remote_post($url, $args);
 
+        // Retry logic for 429 (Rate Limit)
+        if (!is_wp_error($response) && wp_remote_retrieve_response_code($response) == 429) {
+            rss_ai_rewriter_debug_log("Gemini 429 Quota Exceeded. Retrying in 3s...", 'ai_warning');
+            sleep(3);
+            $response = wp_remote_post($url, $args);
+        }
+
         if (is_wp_error($response)) {
             rss_ai_rewriter_debug_log("Gemini Request Error: " . $response->get_error_message(), 'ai_error');
             return false;
@@ -278,9 +285,26 @@ class AI_Client
         if ($code != 200) {
             $error_detail = isset($data['error']['message']) ? $data['error']['message'] : 'Unknown error';
             rss_ai_rewriter_debug_log("Gemini API Error ({$code}): {$error_detail}", 'ai_error');
-
-            // Auto-fallback: If 404 on a specific version, try generic alias? 
-            // Only if we haven't already. But for now, just log.
+            
+            // Auto-fallback for 404 (Model Not Found)
+            if ($code == 404) {
+                // Flash Fallback Chain: 1.5-flash -> 1.5-flash-001 -> 1.5-pro
+                if ($model === 'gemini-1.5-flash') {
+                    rss_ai_rewriter_debug_log("Fallback: gemini-1.5-flash -> gemini-1.5-flash-001", 'ai_warning');
+                    return $this->call_gemini($prompt, 'gemini-1.5-flash-001', $max_tokens, $system_msg);
+                }
+                if ($model === 'gemini-1.5-flash-001') {
+                    rss_ai_rewriter_debug_log("Fallback: gemini-1.5-flash-001 -> gemini-1.5-pro", 'ai_warning');
+                    return $this->call_gemini($prompt, 'gemini-1.5-pro', $max_tokens, $system_msg);
+                }
+                
+                // Pro Fallback Chain: 1.5-pro -> 1.5-pro-001
+                if ($model === 'gemini-1.5-pro') {
+                    rss_ai_rewriter_debug_log("Fallback: gemini-1.5-pro -> gemini-1.5-pro-001", 'ai_warning');
+                    return $this->call_gemini($prompt, 'gemini-1.5-pro-001', $max_tokens, $system_msg);
+                }
+            }
+            
             return false;
         }
 
@@ -312,9 +336,7 @@ class AI_Client
     {
         // Auto-correct deprecated or alias model names
         // Log error showed 001 is 404. Let's redirect 001 to 002.
-        if ($model === 'imagen-3.0-generate-001') {
-            $model = 'imagen-3.0-generate-002';
-        }
+        // REMOVED: if ($model === 'imagen-3.0-generate-001') { $model = 'imagen-3.0-generate-002'; }
 
 
         $api_key = $this->google_key;
@@ -348,6 +370,13 @@ class AI_Client
 
         $response = wp_remote_post($url, $args);
 
+        // Retry logic for 429
+        if (!is_wp_error($response) && wp_remote_retrieve_response_code($response) == 429) {
+             rss_ai_rewriter_debug_log("Imagen 429 Quota Exceeded. Retrying in 4s...", 'ai_warning');
+             sleep(4);
+             $response = wp_remote_post($url, $args);
+        }
+
         if (is_wp_error($response)) {
             rss_ai_rewriter_debug_log("Imagen Request Error: " . $response->get_error_message(), 'ai_image_error');
             return false;
@@ -361,7 +390,34 @@ class AI_Client
         if ($code != 200) {
             $err_msg = isset($data['error']['message']) ? $data['error']['message'] : 'Unknown error';
             rss_ai_rewriter_debug_log("Imagen API Error ({$code}): {$err_msg}", 'ai_image_error');
-            return false;
+            
+            // Fallback: If 002 fails (404), try 001
+            if ($code == 404 && $model === 'imagen-3.0-generate-002') {
+                rss_ai_rewriter_debug_log("Fallback: imagen-3.0-generate-002 -> 001", 'ai_warning');
+                // Allow recursive call to 001? Or just manual call logic?
+                // Recursive call is risky if not careful, but let's do manual logic to avoid loops.
+                // We must be careful not to re-enter the 'if 001 then 002' block at the top.
+                // The top block changes 001 to 002. So calling with 001 would loop if we aren't careful.
+                // WE REMOVED THE TOP BLOCK in this replace (implicit replace).
+                // Wait, if I replace the whole function, I can control it.
+                // Let's pass a flag or just hardcode the fallback URL.
+                
+                // Let's just try 001 directly here.
+                $fallback_model = 'imagen-3.0-generate-001';
+                $fallback_url = "https://generativelanguage.googleapis.com/v1beta/models/{$fallback_model}:predict?key={$api_key}";
+                $response = wp_remote_post($fallback_url, $args);
+                $code = wp_remote_retrieve_response_code($response);
+                $body = wp_remote_retrieve_body($response);
+                $data = json_decode($body, true);
+                rss_ai_rewriter_debug_log("Fallback Result ({$fallback_model}): Code {$code}", 'ai_image_debug');
+            } else {
+                 return false;
+            }
+            
+            // Re-check code after fallback
+            if ($code != 200) {
+                 return false;
+            }
         }
 
         // Parse Response for Base64 (AI Studio format)
