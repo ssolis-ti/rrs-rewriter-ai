@@ -285,7 +285,7 @@ class AI_Client
         if ($code != 200) {
             $error_detail = isset($data['error']['message']) ? $data['error']['message'] : 'Unknown error';
             rss_ai_rewriter_debug_log("Gemini API Error ({$code}): {$error_detail}", 'ai_error');
-            
+
             // Auto-fallback for 404 (Model Not Found)
             if ($code == 404) {
                 // Flash Fallback Chain: 1.5-flash -> 1.5-flash-001 -> 1.5-pro
@@ -297,14 +297,14 @@ class AI_Client
                     rss_ai_rewriter_debug_log("Fallback: gemini-1.5-flash-001 -> gemini-1.5-pro", 'ai_warning');
                     return $this->call_gemini($prompt, 'gemini-1.5-pro', $max_tokens, $system_msg);
                 }
-                
+
                 // Pro Fallback Chain: 1.5-pro -> 1.5-pro-001
                 if ($model === 'gemini-1.5-pro') {
                     rss_ai_rewriter_debug_log("Fallback: gemini-1.5-pro -> gemini-1.5-pro-001", 'ai_warning');
                     return $this->call_gemini($prompt, 'gemini-1.5-pro-001', $max_tokens, $system_msg);
                 }
             }
-            
+
             return false;
         }
 
@@ -312,6 +312,12 @@ class AI_Client
         // Structure: candidates[0].content.parts[0].text
         if (isset($data['candidates'][0]['content']['parts'][0]['text'])) {
             $content = trim($data['candidates'][0]['content']['parts'][0]['text']);
+
+            // Clean Markdown JSON if present (common in Gemini 2.0 / Flash)
+            if (strpos($content, '```json') !== false) {
+                $content = str_replace(array('```json', '```'), '', $content);
+            }
+
             rss_ai_rewriter_debug_log("Gemini Success: " . str_word_count($content) . " words generated.", 'ai_success');
             return $content;
         }
@@ -372,9 +378,9 @@ class AI_Client
 
         // Retry logic for 429
         if (!is_wp_error($response) && wp_remote_retrieve_response_code($response) == 429) {
-             rss_ai_rewriter_debug_log("Imagen 429 Quota Exceeded. Retrying in 4s...", 'ai_warning');
-             sleep(4);
-             $response = wp_remote_post($url, $args);
+            rss_ai_rewriter_debug_log("Imagen 429 Quota Exceeded. Retrying in 4s...", 'ai_warning');
+            sleep(4);
+            $response = wp_remote_post($url, $args);
         }
 
         if (is_wp_error($response)) {
@@ -390,33 +396,41 @@ class AI_Client
         if ($code != 200) {
             $err_msg = isset($data['error']['message']) ? $data['error']['message'] : 'Unknown error';
             rss_ai_rewriter_debug_log("Imagen API Error ({$code}): {$err_msg}", 'ai_image_error');
-            
-            // Fallback: If 002 fails (404), try 001
-            if ($code == 404 && $model === 'imagen-3.0-generate-002') {
-                rss_ai_rewriter_debug_log("Fallback: imagen-3.0-generate-002 -> 001", 'ai_warning');
-                // Allow recursive call to 001? Or just manual call logic?
-                // Recursive call is risky if not careful, but let's do manual logic to avoid loops.
-                // We must be careful not to re-enter the 'if 001 then 002' block at the top.
-                // The top block changes 001 to 002. So calling with 001 would loop if we aren't careful.
-                // WE REMOVED THE TOP BLOCK in this replace (implicit replace).
-                // Wait, if I replace the whole function, I can control it.
-                // Let's pass a flag or just hardcode the fallback URL.
-                
-                // Let's just try 001 directly here.
-                $fallback_model = 'imagen-3.0-generate-001';
+
+            // Fallback: If 002 fails (404), try 001. If 001 fails, try 002.
+            $fallback_model = '';
+
+            if ($code == 404) {
+                if ($model === 'imagen-3.0-generate-002') {
+                    $fallback_model = 'imagen-3.0-generate-001';
+                } elseif ($model === 'imagen-3.0-generate-001') {
+                    $fallback_model = 'imagen-3.0-generate-002';
+                }
+            }
+
+            if (!empty($fallback_model)) {
+                rss_ai_rewriter_debug_log("Fallback: {$model} -> {$fallback_model}", 'ai_warning');
+
                 $fallback_url = "https://generativelanguage.googleapis.com/v1beta/models/{$fallback_model}:predict?key={$api_key}";
                 $response = wp_remote_post($fallback_url, $args);
                 $code = wp_remote_retrieve_response_code($response);
                 $body = wp_remote_retrieve_body($response);
                 $data = json_decode($body, true);
+
                 rss_ai_rewriter_debug_log("Fallback Result ({$fallback_model}): Code {$code}", 'ai_image_debug');
+
+                if ($code == 200 && isset($data['predictions'][0]['bytesBase64Encoded'])) {
+                    // Success!
+                } else {
+                    return false;
+                }
             } else {
-                 return false;
+                return false;
             }
-            
+
             // Re-check code after fallback
             if ($code != 200) {
-                 return false;
+                return false;
             }
         }
 
