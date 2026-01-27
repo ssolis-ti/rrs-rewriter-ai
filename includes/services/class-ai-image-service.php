@@ -106,7 +106,7 @@ class AI_Image_Service
         $cot_prompt = "Actúa como un director de arte experto. Escribe una descripción visual detallada (prompt en inglés) para generar una imagen de alta calidad, estilo ilustración editorial moderna, para una noticia titulada: '{$title}'. Solo devuelve el prompt, sin introducciones.";
 
         // Use configured Content Model or Prioritization Model to avoid hardcoded 404s
-        $agent_model = get_option('rss_ai_rewriter_model_id', 'gemini-1.5-flash');
+        $agent_model = get_option('rss_ai_rewriter_model', 'gemini-1.5-flash');
 
         // If the main model is O1 or something weird, maybe fallback to a safe default?
         // But for Google provider, it's usually Gemini.
