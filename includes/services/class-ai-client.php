@@ -528,7 +528,8 @@ class AI_Client
                         // Generally if it's NOT exclusively image, or if it explicitly says TEXT
                         $is_image_only = (count($modalities) === 1 && (in_array('IMAGE', $modalities) || in_array('image', $modalities)));
 
-                        if (!$is_image_only && strpos($id, 'gemini') !== false) {
+                        // Allow Gemini AND Gemma models
+                        if (!$is_image_only && (strpos($id, 'gemini') !== false || strpos($id, 'gemma') !== false)) {
                             $models[] = $id;
                         }
                     }
